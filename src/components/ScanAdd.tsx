@@ -6,10 +6,13 @@ import { getPrints } from '../lib/scryfall';
 import { addItems, availableFinishes, defaultFinish, FINISH_LABEL, finishPrice, printBadges, today } from '../lib/collection';
 import { cardImage, formatUSD, uid } from '../lib/rules';
 import { stopOcr, warmUpOcr, type Rotation } from '../lib/scan/ocr';
-import { cardByName, checkRank, getNameIndex, inSet, needsCheck, resolveDetections, scanPhoto, type PrintingCertainty, type ScanTile } from '../lib/scan/scan';
+import { cardByName, checkRank, getNameIndex, inSet, needsCheck, resolveDetections, scanGrid, scanPhoto, type PrintingCertainty, type ScanTile } from '../lib/scan/scan';
+import type { Grid } from '../lib/scan/grid';
+import { ScanGrid } from './ScanGrid';
 import type { NameIndex } from '../lib/scan/names';
 
-interface Photo { id: string; file: File; url: string; rotation: Rotation; scanned: boolean; found?: number }
+/** A photo to scan. With a grid it's a binder page, read pocket by pocket; without, loose cards. */
+interface Photo { id: string; file: File; url: string; rotation: Rotation; grid?: Grid; scanned: boolean; found?: number; empty?: number }
 
 const STATUS: Record<PrintingCertainty, { label: string; cls: string }> = {
   exact: { label: 'Printing read from card', cls: 'scan-ok' },
@@ -34,6 +37,7 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
   const [view, setView] = useState<'pick' | 'review'>('pick');
   const [busy, setBusy] = useState<string | null>(null);
   const [printsFor, setPrintsFor] = useState<string | null>(null);
+  const [gridFor, setGridFor] = useState<string | null>(null);
   const [carry, setCarry] = useState<{ set: string; setName: string; from: string } | null>(null);
   const [defaults, setDefaults] = useState<Defaults>({ acquiredAt: today(), useMarket: false });
   const [showConfirmed, setShowConfirmed] = useState(false);
@@ -73,13 +77,16 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
       for (const [i, p] of todo.entries()) {
         const label = todo.length > 1 ? `Photo ${i + 1} of ${todo.length}` : 'Your photo';
         setBusy(`${label}…`);
-        const { detections } = await scanPhoto(p.file, p.rotation, (s, prog) => setBusy(stepLabel(s, prog, label)));
+        const onStep = (s: string, prog: number) => { if (!/recognizing/.test(s)) setBusy(stepLabel(s, prog, label)); };
+        const { detections, empty } = p.grid
+          ? await scanGrid(p.file, p.rotation, p.grid, onStep, (n, of) => setBusy(`${label}: reading pocket ${n} of ${of}…`))
+          : { ...(await scanPhoto(p.file, p.rotation, (s, prog) => setBusy(stepLabel(s, prog, label)))), empty: undefined };
         setBusy(`${label}: looking up ${detections.length} card${detections.length === 1 ? '' : 's'}…`);
         const res = await resolveDetections(p.id, detections);
         res.tiles.forEach((t) => t.crop && urls.current.add(t.crop));
         found.push(...res.tiles);
         miss.push(...res.missing);
-        setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, scanned: true, found: res.tiles.length } : x)));
+        setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, scanned: true, found: res.tiles.length, empty } : x)));
       }
     } catch (e) {
       failed = true;
@@ -139,6 +146,14 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
   const confirmed = useMemo(() => tiles.filter((t) => !needsCheck(t)), [tiles]);
   const total = tiles.reduce((n, t) => n + t.qty, 0);
 
+  const gridPhoto = photos.find((p) => p.id === gridFor);
+  if (gridPhoto) {
+    return (
+      <ScanGrid file={gridPhoto.file} rotation={gridPhoto.rotation} grid={gridPhoto.grid} onCancel={() => setGridFor(null)}
+        onSave={(grid) => { setPhotos((ps) => ps.map((x) => (x.id === gridPhoto.id ? { ...x, grid } : x))); setGridFor(null); }} />
+    );
+  }
+
   const printTile = tiles.find((t) => t.id === printsFor);
   if (printTile) return <PrintPicker tile={printTile} onPick={(c) => pickPrint(printTile, c)} onBack={() => setPrintsFor(null)} />;
 
@@ -147,8 +162,9 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
       <div className="ie-body">
         <div className="scan-drop" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
           <p className="muted small">
-            Photograph one card, or a few laid out flat. Hold the phone straight above them, use even light without glare, and keep
-            the cards upright. English cards only for now. Nothing leaves your device except the card names, looked up on Scryfall.
+            Photograph one card, a few laid out flat, or a binder page. Hold the phone straight above them, use even light without
+            glare, and keep the cards upright. For a binder page, tap ▦ on the photo and lay a grid over its pockets. English cards
+            only for now. Nothing leaves your device except the card names, looked up on Scryfall.
           </p>
           <div className="ie-actions ie-left">
             <label className="btn btn-primary">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={onInput} /></label>
@@ -161,12 +177,16 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
             {photos.map((p, i) => (
               <div key={p.id} className={`scan-photo ${p.scanned ? 'done' : ''}`}>
                 <img src={p.url} alt={`Photo ${i + 1}`} style={{ transform: `rotate(${p.rotation}deg)` }} />
+                {p.grid && !p.scanned && <span className="tiny-label">{p.grid.rows} × {p.grid.cols} grid</span>}
                 {p.scanned ? (
-                  <span className="tiny-label">{p.found ? `${p.found} found` : 'none found'}</span>
+                  <span className="tiny-label">{p.found ? `${p.found} found` : 'none found'}{p.empty ? ` · ${p.empty} empty` : ''}</span>
                 ) : (
                   <span className="scan-photo-actions">
+                    <button className={`btn btn-ghost btn-sm ${p.grid ? 'scan-grid-on' : ''}`} disabled={!!busy}
+                      title={p.grid ? `Binder page, ${p.grid.rows} × ${p.grid.cols} grid: change it` : 'Binder page: lay a grid over its pockets'}
+                      aria-label={`Binder grid for photo ${i + 1}`} aria-pressed={!!p.grid} onClick={() => setGridFor(p.id)}>▦</button>
                     <button className="btn btn-ghost btn-sm" title="Rotate a quarter turn" aria-label={`Rotate photo ${i + 1}`} disabled={!!busy}
-                      onClick={() => setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, rotation: ((x.rotation + 90) % 360) as Rotation } : x)))}>⟳</button>
+                      onClick={() => setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, grid: undefined, rotation: ((x.rotation + 90) % 360) as Rotation } : x)))}>⟳</button>
                     <button className="btn btn-ghost btn-sm" title="Remove" aria-label={`Remove photo ${i + 1}`} disabled={!!busy}
                       onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}>✕</button>
                   </span>

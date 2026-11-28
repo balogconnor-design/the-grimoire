@@ -130,7 +130,7 @@ export function isKeywordLine(text: string): boolean {
 }
 
 /** OCR confidence a title line needs: short names are easy to "find" in the noise of card art. */
-const minConf = (name: string) => (normName(name).replace(/ /g, '').length <= 5 ? 70 : 30);
+export const minConf = (name: string) => (normName(name).replace(/ /g, '').length <= 5 ? 70 : 30);
 
 interface TitleHit { line: OcrLine; matches: NameMatch[] }
 
@@ -281,6 +281,27 @@ export function hintSupports(hint: string, name: string): boolean {
     const words = new Set(n.split(' ').filter((w) => w.length >= 4));
     return h.split(' ').some((w) => words.has(w));
   });
+}
+
+/**
+ * The card in one binder pocket, from its title bar and collector strip read up close, plus (when those
+ * weren't enough) the cards found by reading the whole pocket. Null for an empty or unreadable pocket.
+ * A short name needs a confident reading, as on a whole photo: an empty sleeve's glare can look like "Opt".
+ */
+export function readPocket(
+  card: Box, title: { text: string; conf: number }, info: string, index: NameIndex, sets: Set<string>, more: Detection[] = [],
+): Detection | null {
+  let matches = index.matchTitle(title.text);
+  const ok = !!matches[0] && matches[0].score >= MIN_SCORE && title.conf >= minConf(matches[0].name);
+  if (!ok) matches = [];
+  let read = ok ? title.text : '';
+  let { set, cn } = parseInfoLine(info, sets);
+  for (const d of more) {
+    if (d.matches[0] && d.matches[0].score > (matches[0]?.score ?? 0)) { matches = d.matches; read = d.read; }
+    if (!set && d.set) { set = d.set; cn = d.cn; } else if (set && !cn && d.set === set) cn = d.cn;
+  }
+  if (!matches.length && !set) return null;
+  return { matches, read, card, from: matches.length ? 'title' : 'info', hints: title.text ? [title.text] : undefined, set, cn };
 }
 
 /** OCR lines that fall in a card's collector-info strip, as one string. */
