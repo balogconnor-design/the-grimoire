@@ -55,30 +55,41 @@ function combosApi(): Plugin {
  * copied into dist by the build. Only the LSTM engine builds are needed (OEM.LSTM_ONLY in src/lib/scan/ocr.ts);
  * the worker picks one by the browser's WebAssembly SIMD support.
  */
-const TESSERACT_FILES: Record<string, string> = {
+const SCANNER_FILES: Record<string, string> = {
   'tesseract/worker.min.js': 'node_modules/tesseract.js/dist/worker.min.js',
   'tesseract/core/tesseract-core-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
   'tesseract/core/tesseract-core-simd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
   'tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js',
   'tesseract/lang/eng.traineddata.gz': 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  // pdf.js, for scanner PDFs (src/lib/scan/pdf.ts), the same way: its worker, and the image decoders
+  // scans use (JBIG2 for black-and-white, JPEG 2000, colour profiles) with their no-WebAssembly
+  // fallbacks. The worker is renamed .js so every host serves it with a JavaScript type.
+  'pdfjs/pdf.worker.min.js': 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+  'pdfjs/wasm/jbig2.wasm': 'node_modules/pdfjs-dist/wasm/jbig2.wasm',
+  'pdfjs/wasm/jbig2_nowasm_fallback.js': 'node_modules/pdfjs-dist/wasm/jbig2_nowasm_fallback.js',
+  'pdfjs/wasm/openjpeg.wasm': 'node_modules/pdfjs-dist/wasm/openjpeg.wasm',
+  'pdfjs/wasm/openjpeg_nowasm_fallback.js': 'node_modules/pdfjs-dist/wasm/openjpeg_nowasm_fallback.js',
+  'pdfjs/wasm/qcms_bg.wasm': 'node_modules/pdfjs-dist/wasm/qcms_bg.wasm',
 };
 
-function tesseractAssets(): Plugin {
+const contentType = (path: string) => (path.endsWith('.js') ? 'text/javascript' : path.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
+
+function scannerAssets(): Plugin {
   const serve: Connect.NextHandleFunction = (rawReq, rawRes, next) => {
     const req = rawReq as unknown as NodeReq;
     const res = rawRes as unknown as Omit<NodeRes, 'end'> & { end(body: Uint8Array): void };
     const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
-    const from = TESSERACT_FILES[path];
+    const from = SCANNER_FILES[path];
     if (!from) return next();
-    res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+    res.setHeader('Content-Type', contentType(path));
     res.end(readFileSync(from));
   };
   return {
-    name: 'grimoire-tesseract-assets',
+    name: 'grimoire-scanner-assets',
     configureServer: (server) => { server.middlewares.use(serve); },
     configurePreviewServer: (server) => { server.middlewares.use(serve); },
     generateBundle() {
-      for (const [fileName, from] of Object.entries(TESSERACT_FILES)) this.emitFile({ type: 'asset', fileName, source: readFileSync(from) });
+      for (const [fileName, from] of Object.entries(SCANNER_FILES)) this.emitFile({ type: 'asset', fileName, source: readFileSync(from) });
     },
   };
 }
@@ -94,7 +105,7 @@ export default defineConfig({
   plugins: [
     react(),
     combosApi(),
-    tesseractAssets(),
+    scannerAssets(),
     // Installable web app + offline support. The service worker is only built for production
     // (npm run build); the dev server never registers one.
     VitePWA({
@@ -121,8 +132,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,ico}'], // the plugin adds manifest.webmanifest itself
         // 404.html: Cloudflare's not-found page, never needed offline. tesseract/: the scanner's ~7 MB
-        // OCR engine, fetched only when someone scans (then cached by the rule below).
-        globIgnores: ['404.html', 'tesseract/**'],
+        // OCR engine, and pdfjs/ + the pdfjs chunk: the ~2 MB PDF reader. Both are fetched only when
+        // someone scans (then cached by the rules below).
+        globIgnores: ['404.html', 'tesseract/**', 'pdfjs/**', 'assets/pdfjs-*'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//], // the combo proxy is a server route, never the app shell
         cleanupOutdatedCaches: true,
@@ -139,6 +151,16 @@ export default defineConfig({
               cacheName: `tesseract-${pkg.dependencies['tesseract.js'].replace(/[^\w.]/g, '')}`,
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 10, purgeOnQuotaError: true },
+            },
+          },
+          {
+            // The PDF reader: its chunk (hashed name) and its worker and decoders (cache named by version).
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname.startsWith('/pdfjs/') || url.pathname.startsWith('/assets/pdfjs-')),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: `pdfjs-${pkg.dependencies['pdfjs-dist'].replace(/[^\w.]/g, '')}`,
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 12, purgeOnQuotaError: true },
             },
           },
           {
@@ -169,4 +191,6 @@ export default defineConfig({
   // Saved data lives in the browser per address (localhost:5173). If that port is busy, fail
   // instead of silently moving to another port, where the app would look empty.
   server: { port: 5173, strictPort: true },
+  // pdf.js in a chunk of its own with a known name, so the service worker can leave it out of the precache.
+  build: { rollupOptions: { output: { manualChunks: (id) => (/[\\/]node_modules[\\/]pdfjs-dist[\\/]/.test(id) ?'pdfjs' : undefined) } } },
 });

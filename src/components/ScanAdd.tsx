@@ -10,6 +10,7 @@ import { cardByName, checkRank, getNameIndex, inSet, needsCheck, resolveDetectio
 import type { Grid } from '../lib/scan/grid';
 import { ScanGrid } from './ScanGrid';
 import type { NameIndex } from '../lib/scan/names';
+import { isPdf, pdfPages } from '../lib/scan/pdf';
 
 /** A photo to scan. With a grid it's a binder page, read pocket by pocket; without, loose cards. */
 interface Photo { id: string; file: File; url: string; rotation: Rotation; grid?: Grid; scanned: boolean; found?: number; empty?: number }
@@ -50,8 +51,7 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
     void stopOcr();
   }, []);
 
-  const addFiles = (files: FileList | File[] | null) => {
-    const list = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+  const addImages = (list: File[]) => {
     if (!list.length) return;
     const next = list.map((file) => {
       const url = URL.createObjectURL(file);
@@ -63,8 +63,27 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
     warmUpOcr().catch(() => undefined);
     getNameIndex().catch(() => undefined);
   };
-  const onInput = (e: ChangeEvent<HTMLInputElement>) => { addFiles(e.target.files); e.target.value = ''; };
-  const onDrop = (e: DragEvent) => { e.preventDefault(); addFiles(e.dataTransfer.files); };
+  /** Images go in as they are; each page of a PDF (from a flatbed scanner) becomes a photo of its own. */
+  const addFiles = async (files: FileList | File[] | null) => {
+    const all = [...(files ?? [])];
+    addImages(all.filter((f) => f.type.startsWith('image/')));
+    const pdfs = all.filter(isPdf);
+    if (!pdfs.length) return;
+    try {
+      for (const pdf of pdfs) {
+        setBusy(`Opening ${pdf.name}…`);
+        const { pages, total } = await pdfPages(pdf, (n, of) => setBusy(`${pdf.name}: page ${n} of ${of}…`));
+        addImages(pages);
+        if (total > pages.length) toast(`${pdf.name}: only the first ${pages.length} of its ${total} pages were added`, 'info');
+      }
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const onInput = (e: ChangeEvent<HTMLInputElement>) => { void addFiles([...(e.target.files ?? [])]); e.target.value = ''; };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); if (!busy) void addFiles(e.dataTransfer.files); };
 
   const pending = photos.filter((p) => !p.scanned);
 
@@ -163,13 +182,14 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
         <div className="scan-drop" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
           <p className="muted small">
             Photograph one card, a few laid out flat, or a binder page. Hold the phone straight above them, use even light without
-            glare, and keep the cards upright. For a binder page, tap ▦ on the photo and lay a grid over its pockets. English cards
-            only for now. Nothing leaves your device except the card names, looked up on Scryfall.
+            glare, and keep the cards upright. Scans from a flatbed scanner work too, as images or a PDF (each page is read as a
+            photo). For a binder page, tap ▦ on the photo and lay a grid over its pockets. English cards only for now. Nothing
+            leaves your device except the card names, looked up on Scryfall.
           </p>
           <div className="ie-actions ie-left">
-            <label className="btn btn-primary">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={onInput} /></label>
-            <label className="btn">Choose photos<input type="file" accept="image/*" multiple hidden onChange={onInput} data-testid="scan-files" /></label>
-            <span className="muted small">or drop images here</span>
+            <label className="btn btn-primary">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden disabled={!!busy} onChange={onInput} /></label>
+            <label className="btn">Choose photos or PDFs<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden disabled={!!busy} onChange={onInput} data-testid="scan-files" /></label>
+            <span className="muted small">or drop them here</span>
           </div>
         </div>
         {photos.length > 0 && (
