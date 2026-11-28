@@ -8,7 +8,8 @@ import { lookupLines } from '../cardLookup';
 import { defaultFinish } from '../collection';
 import { collectionT } from '../store';
 import { uid } from '../rules';
-import { findCards, hintSupports, infoStrip, MIN_SCORE, parseInfoLine, stripText, SURE_SCORE, titleBand, type Box, type Detection } from './detect';
+import { findCards, hintSupports, infoStrip, MIN_SCORE, parseInfoLine, readPocket, stripText, SURE_SCORE, titleBand, type Box, type Detection, type OcrLine } from './detect';
+import { gridCells, pocketInfo, pocketTitle, squareToQuad, toPixels, warpCell, type Grid } from './grid';
 import { NameIndex, sameCardName, type NameMatch } from './names';
 import { crop, loadPhoto, readLines, scaled, toUrl, type OcrProgress, type Rotation } from './ocr';
 
@@ -48,7 +49,7 @@ const inBox = (b: Box, c: Box) => {
   const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
   return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1;
 };
-const scaleBox =(b: Box, s: number): Box => ({ x0: b.x0 * s, y0: b.y0 * s, x1: b.x1 * s, y1: b.y1 * s });
+const scaleBox = (b: Box, s: number): Box => ({ x0: b.x0 * s, y0: b.y0 * s, x1: b.x1 * s, y1: b.y1 * s });
 
 /**
  * Whole-photo readings: the longer side at up to 2000 px as taken, then at up to 3200 px (enlarging a
@@ -117,6 +118,56 @@ export async function scanPhoto(file: Blob, rotation: Rotation, onProgress?: Ocr
     out.push({ ...d, crop: pic ? await toUrl(pic) : undefined });
   }
   return { detections: out };
+}
+
+/** Average confidence of some OCR lines (0 when there are none). */
+const meanConf = (ls: OcrLine[]) => (ls.length ? ls.reduce((s, l) => s + l.conf, 0) / ls.length : 0);
+
+/**
+ * Read a binder page: each pocket of the grid is straightened and read as one card. Its title bar and
+ * collector strip are read up close; when that doesn't give both a sure name and a set and number, the
+ * whole pocket is read too, as a small photo of its own (the card may sit off-centre in its sleeve).
+ * Detections come back in pocket order; `empty` counts pockets where nothing could be read.
+ */
+export async function scanGrid(
+  file: Blob, rotation: Rotation, grid: Grid, onProgress?: OcrProgress, onPocket?: (n: number, of: number) => void,
+): Promise<PhotoScan & { empty: number }> {
+  const [src, index, sets] = await Promise.all([
+    loadPhoto(file, rotation),
+    getNameIndex(),
+    getSets().then((s) => new Set(s.map((x) => x.code.toLowerCase()))),
+  ]);
+  const m = squareToQuad(toPixels(grid.corners, src.width, src.height));
+  const cells = gridCells(grid.rows, grid.cols);
+  const out: PhotoScan['detections'] = [];
+  let empty = 0;
+  for (const [k, cell] of cells.entries()) {
+    onPocket?.(k + 1, cells.length);
+    const pocket = warpCell(src, m, cell);
+    if (!pocket) { empty++; continue; }
+    const box: Box = { x0: 0, y0: 0, x1: pocket.width, y1: pocket.height };
+    const close = async (b: Box, psm: 'line' | 'block') => {
+      const c = crop(pocket, b, 1400, true);
+      return c ? readLines(c, psm, onProgress) : [];
+    };
+    const titleLines = await close(pocketTitle(box), 'line');
+    const title = { text: titleLines.map((l) => l.text).join(' ').trim(), conf: meanConf(titleLines) };
+    const info = (await close(pocketInfo(box), 'block')).map((l) => l.text).join('\n');
+    let d = readPocket(box, title, info, index, sets);
+    if (!d || !d.matches[0] || d.matches[0].score < SURE_SCORE || !d.set || !d.cn) {
+      const s = scaled(pocket, 1600, 2);
+      const back = 1 / s.scale;
+      const lines = (await readLines(s.canvas, 'auto', onProgress))
+        .map((l) => ({ ...l, bbox: scaleBox(l.bbox, back), words: l.words.map((w) => ({ ...w, bbox: scaleBox(w.bbox, back) })) }));
+      // Titles found low in the pocket are rules text naming some card, not this card's name.
+      const found = findCards(lines, index, sets).filter((x) => !x.title || x.title.y0 < 0.3 * box.y1);
+      d = readPocket(box, title, info, index, sets, found);
+    }
+    if (!d) { empty++; continue; }
+    const pic = crop(pocket, box, 300);
+    out.push({ ...d, crop: pic ? await toUrl(pic) : undefined });
+  }
+  return { detections: out, empty };
 }
 
 /** The printing of a card the collection has the most copies of, if any. */

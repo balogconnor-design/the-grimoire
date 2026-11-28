@@ -142,6 +142,10 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   the device (Tesseract OCR running in the browser; the photos never leave it) and finds each card by its title and by the
   set line at the bottom ("MH3 • EN" with the collector number above it), so a card whose title bar won't read is still
   found. Each photo is read at two sizes, then the title bar and collector strip of each card are read again up close.
+  **Binder pages:** tap ▦ on a photo and lay a grid over the page (drag the four corners onto the outer pocket edges, or
+  move them with the arrow keys; 9-, 4- and 12-pocket presets or any rows × columns up to 5 × 5). Each pocket is
+  straightened (so a page shot at a slight angle still works) and read as one card: title bar and collector strip up close,
+  then the whole pocket if those weren't enough. Empty pockets are skipped and counted; cards are listed in pocket order.
   Every result is a best guess shown for review next to the crop from your photo: the printing is marked **read from
   card** (set and number read), **set matches** (check the variant), **you already own** (the printing with the most
   copies in your collection) or **guessed** (Scryfall's default). Cards to check come first; confirmed ones fold away.
@@ -214,7 +218,7 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 | `src/lib/ownership.ts` | Matching decks against the collection, shared copy pool, buy list |
 | `src/lib/query.ts`, `search.ts` | Local search syntax and mixed Scryfall + local queries |
 | `src/lib/advanced.ts`, `src/components/AdvancedSearch.tsx` | Advanced search form shared by the main and deck searches, and the query it builds |
-| `src/lib/scan/`, `src/components/ScanAdd.tsx` | Photo scanner: OCR in a web worker (`ocr.ts`, Tesseract.js served from `/tesseract/`, with a stall watchdog), fuzzy matching against Scryfall's card-name catalog (`names.ts`), finding cards by title and set line (`detect.ts`), Scryfall lookup and printing certainty (`scan.ts`), and the photo picker / review / printing picker screens |
+| `src/lib/scan/`, `src/components/ScanAdd.tsx` | Photo scanner: OCR in a web worker (`ocr.ts`, Tesseract.js served from `/tesseract/`, with a stall watchdog), fuzzy matching against Scryfall's card-name catalog (`names.ts`), finding cards by title and set line (`detect.ts`), binder page grids and the per-pocket perspective warp (`grid.ts`), Scryfall lookup and printing certainty (`scan.ts`), and the photo picker / review / printing picker screens (`ScanGrid.tsx`: the binder grid editor) |
 | `src/components/BulkDefaults.tsx` | Condition / source / date / price-paid row shared by the bulk add tabs |
 | `src/lib/viewPanel.ts`, `src/components/ViewPanel.tsx` | Deck page view panel: right-click to show, pin several cards (Card / Grid / List / Details views, sorting, remove), collapse and hide, drag and drop to pin |
 | `src/lib/store.ts` | IndexedDB persistence, multi-store transactions (`transact`), save-error reporting, React hooks |

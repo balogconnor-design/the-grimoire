@@ -53,6 +53,80 @@ async function cardPhoto(page: Page): Promise<Buffer> {
   return Buffer.from(data, 'base64');
 }
 
+/**
+ * A PNG "photo" of a 4-pocket binder page filling the default grid (4% in from each edge): Sol Ring
+ * (C21 #263) and Lightning Bolt (M10 #146) on top, two empty sleeves below.
+ */
+async function binderPhoto(page: Page): Promise<Buffer> {
+  const data = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1400; c.height = 1956;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#2b2b33'; g.fillRect(0, 0, c.width, c.height); // binder
+    const x0 = 56, y0 = 78, pw = 644, ph = 900;
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) {
+      g.fillStyle = '#c9ccd6'; g.fillRect(x0 + k * pw + 3, y0 + r * ph + 3, pw - 6, ph - 6); // sleeve
+    }
+    const card = (x: number, y: number, title: string, type: string, text: string, info: [string, string]) => {
+      const w = 630, h = 880;
+      g.fillStyle = '#111'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#e8e4dc'; g.fillRect(x + 28, y + 28, w - 56, h - 90);
+      g.fillStyle = '#111';
+      g.font = 'bold 28px Georgia, serif'; g.fillText(title, x + 46, y + 68);
+      g.font = '28px Georgia, serif'; g.fillText(type, x + 46, y + 520);
+      g.font = '24px Georgia, serif'; g.fillText(text, x + 46, y + 590);
+      g.fillStyle = '#eee'; g.font = 'bold 15px Arial, sans-serif';
+      g.fillText(info[0], x + 40, y + h - 36);
+      g.fillText(info[1], x + 40, y + h - 16);
+    };
+    card(x0 + 7, y0 + 10, 'Sol Ring', 'Artifact', 'Tap: Add two colorless mana.', ['263/281 R', 'C21 • EN    Mike Bierek']);
+    card(x0 + pw + 7, y0 + 10, 'Lightning Bolt', 'Instant', 'Deal 3 damage to any target.', ['146/249 C', 'M10 • EN    Christopher Moeller']);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  return Buffer.from(data, 'base64');
+}
+
+test('scan a binder page: a grid over the pockets, each read as one card, empty pockets skipped', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  await withCsp(page);
+  await mockScryfall(page);
+  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
+    const ids = route.request().postDataJSON().identifiers as { name?: string; set?: string }[];
+    const data = ids.map((x) => (x.name === 'Lightning Bolt' || x.set === 'm10' ? BOLT_M10 : SOL_RING));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data, not_found: [] }) });
+  });
+
+  await page.goto('/#/collection');
+  await page.getByRole('button', { name: '+ Add cards' }).first().click();
+  await page.getByRole('button', { name: 'Scan photos' }).click();
+  await page.getByTestId('scan-files').setInputFiles({ name: 'binder.png', mimeType: 'image/png', buffer: await binderPhoto(page) });
+
+  await page.getByRole('button', { name: 'Binder grid for photo 1' }).click();
+  await expect(page.getByRole('img', { name: 'Binder page' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Top-left corner' })).toBeVisible();
+  await page.getByRole('button', { name: '4-pocket (2 × 2)' }).click();
+  await page.getByRole('button', { name: 'Use grid (4 pockets)' }).click();
+  await expect(page.getByText('2 × 2 grid')).toBeVisible();
+  await page.getByRole('button', { name: 'Scan photo', exact: true }).click();
+
+  // Both printings were read from the cards, so nothing needs checking.
+  await expect(page.getByText('2 cards found')).toBeVisible({ timeout: 90_000 });
+  const tiles = page.getByTestId('scan-tile');
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.nth(0)).toContainText('Sol Ring');
+  await expect(tiles.nth(0)).toContainText('C21 #263');
+  await expect(tiles.nth(1)).toContainText('Lightning Bolt');
+  await expect(tiles.nth(1)).toContainText('M10 #146');
+  await expect(tiles.nth(1)).toContainText('Printing read from card');
+
+  await page.getByRole('button', { name: '+ More photos' }).click();
+  await expect(page.getByText('2 found · 2 empty')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('scan a photo: reads the cards, a printing is read or picked, then they go into the collection', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
