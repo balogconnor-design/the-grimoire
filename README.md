@@ -223,7 +223,11 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   The tools also have **Counters** (Poison with a warning at 10, Energy, Experience, Rad, plus custom counters by name, and the
   game-wide Monarch and Initiative markers, held by one player at a time) and **Tokens** (quick-add Treasure, Clue, Food, Blood,
   Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Non-zero
-  counters, the token count and markers show on the panel. Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
+  counters, the token count and markers show on the panel. **Background** picks each panel's look: theme colors, a solid color, a
+  gradient, the commander's art (the default once a commander is set) or an uploaded picture. Pictures are shrunk to 1280 px and
+  saved as JPEG in the IndexedDB `images` store (as bytes, since some WebKit builds can't store a Blob), shown dimmed with fixed
+  `--on-art` text; solid colors and gradients get white or near-black text by contrast. Pictures no game uses any more are
+  deleted. Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
   `tests/game.test.ts`); screens in `src/pages/LifePage.tsx` and `src/components/LifeTable.tsx`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.

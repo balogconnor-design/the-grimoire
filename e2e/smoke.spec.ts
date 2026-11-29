@@ -1236,6 +1236,40 @@ test('life tracker: counters with the poison warning, custom counters, tokens wi
   expect(errors).toEqual([]);
 });
 
+test('life tracker: panel backgrounds, including an uploaded picture that survives a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startLifeGame(page, ['Ana', 'Bo']);
+  const ana = page.locator('.life-panel', { hasText: 'Ana' });
+  await page.getByRole('button', { name: 'Ana: counters' }).click();
+  const tools = page.getByRole('dialog', { name: 'Ana: tools' });
+  await tools.getByRole('tab', { name: 'Background' }).click();
+
+  // A light solid color gets dark text.
+  await tools.getByLabel('Solid color').check();
+  await tools.getByLabel('Background color').fill('#f0e68c');
+  await expect(ana).toHaveClass(/on-light/);
+
+  // Upload a picture: it's shrunk, saved on the device and shown dimmed behind the panel.
+  await tools.getByLabel('Upload a background picture').setInputFiles('src/assets/grimoire-logo.png');
+  await expect(ana.locator('.life-panel-art')).toHaveAttribute('style', /blob:/);
+  await expect(ana).toHaveClass(/on-picture/);
+  await tools.getByRole('button', { name: 'Close' }).click();
+
+  await expect.poll(() => page.evaluate(() => new Promise<number>((resolve) => {
+    setTimeout(() => resolve(-1), 2000);
+    const req = indexedDB.open('deckforge');
+    req.onsuccess = () => {
+      const c = req.result.transaction('images').objectStore('images').count();
+      c.onsuccess = () => { resolve(c.result); req.result.close(); };
+    };
+  }))).toBe(1);
+  await page.waitForTimeout(300); // let the game save land too
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume game' }).click();
+  await expect(page.locator('.life-panel', { hasText: 'Ana' }).locator('.life-panel-art')).toHaveAttribute('style', /blob:/);
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

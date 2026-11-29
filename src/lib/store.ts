@@ -546,17 +546,20 @@ export function saveGame(game: Game | null): Promise<void> {
   return gameSaving;
 }
 
-export interface StoredImage { id: string; blob: Blob; createdAt: number; updatedAt: number }
+/** Stored as bytes + type rather than a Blob: some WebKit builds can't put a Blob in IndexedDB. */
+export interface StoredImage { id: string; data: ArrayBuffer; type: string; createdAt: number; updatedAt: number }
 
 export async function putImage(blob: Blob): Promise<string> {
   const id = 'img-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const now = Date.now();
-  await (await db()).put('images', { id, blob, createdAt: now, updatedAt: now } satisfies StoredImage);
+  const data = await blob.arrayBuffer();
+  await (await db()).put('images', { id, data, type: blob.type || 'image/jpeg', createdAt: now, updatedAt: now } satisfies StoredImage);
   return id;
 }
 
 export async function getImage(id: string): Promise<Blob | undefined> {
-  return ((await (await db()).get('images', id)) as StoredImage | undefined)?.blob;
+  const row = (await (await db()).get('images', id)) as StoredImage | undefined;
+  return row ? new Blob([row.data], { type: row.type }) : undefined;
 }
 
 /** Delete stored images no longer used by the saved game. */

@@ -1,6 +1,25 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { changeLife, redo, rematch, undo, warnings, type Game, type Player } from '../lib/game';
-import { PlayerTools } from './LifeTools';
+import { getImage } from '../lib/store';
+import { contrast, mix } from '../lib/themes';
+import { panelBackground, PlayerTools } from './LifeTools';
+
+/** An object URL for an uploaded image (revoked when it's no longer shown). */
+function useImageUrl(id: string | undefined): string | undefined {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!id) { setUrl(undefined); return; }
+    let live = true;
+    let made: string | undefined;
+    getImage(id).then((blob) => {
+      if (!live || !blob) return;
+      made = URL.createObjectURL(blob);
+      setUrl(made);
+    }, () => undefined);
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [id]);
+  return url;
+}
 
 /** One seat: its grid area and how far its panel turns to face that side of the table. */
 interface Seat { area: string; rotate: 0 | 90 | 180 | 270 }
@@ -154,16 +173,22 @@ function PlayerPanel({ player: p, rotate, first, onLife, extras }: {
   const hold = useHold(onLife);
   const delta = useRunningChange(p.life);
   const warn = warnings(p);
-  const art = p.commanders[0]?.art;
+  const bg = panelBackground(p);
+  const uploaded = useImageUrl(bg.kind === 'image' ? bg.imageId : undefined);
+  const picture = bg.kind === 'art' ? p.commanders[0]?.art : bg.kind === 'image' ? uploaded : undefined;
   const sideways = rotate === 90 || rotate === 270;
+  // Solid colors and gradients get white or near-black text, whichever reads better.
+  const base = bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? mix(bg.from, bg.to, 0.5) : null;
+  const tone = picture ? 'on-picture' : base ? (contrast('#ffffff', base) >= contrast('#111111', base) ? 'on-dark' : 'on-light') : '';
   const style: CSSProperties = {
     width: sideways ? '100cqh' : '100cqw',
     height: sideways ? '100cqw' : '100cqh',
     transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
+    background: bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? `linear-gradient(135deg, ${bg.from}, ${bg.to})` : undefined,
   };
   return (
-    <section className={`life-panel ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
-      {art && <div className="life-panel-art" style={{ backgroundImage: `url("${art}")` }} />}
+    <section className={`life-panel ${tone} ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
+      {picture && <div className="life-panel-art" style={{ backgroundImage: `url("${picture}")` }} />}
       <button className="life-tap minus" aria-label={`${p.name} minus 1 life (hold for 10)`} {...hold(-1)}><span aria-hidden>−</span></button>
       <button className="life-tap plus" aria-label={`${p.name} plus 1 life (hold for 10)`} {...hold(1)}><span aria-hidden>+</span></button>
       <div className="life-panel-info">
