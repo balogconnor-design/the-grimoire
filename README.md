@@ -76,6 +76,10 @@ calls Scryfall directly and saves everything in that browser, as in the other ve
   `src/components/UpdatePrompt.tsx` registers it and shows "A new version is available" with a Reload button when a deploy lands
   (it also checks hourly). The dev server never registers a service worker, and the portable build (port 47823) skips it too,
   because the launcher already works offline. To try it locally: `npm run build`, then `npx wrangler pages dev dist`.
+- **Database upgrades across tabs:** `db()` in `src/lib/store.ts` handles IndexedDB's `blocking` and `blocked` events. When a
+  newer version opens elsewhere and needs to upgrade, an older tab closes its connection, stops saving and shows "updated in
+  another tab" with Reload (`DataSafety.tsx`). A tab that has to wait shows "Waiting for another tab" and continues once the other
+  closes. Tested in `tests/db-upgrade.test.ts`.
 - **Icons:** `public/icons/` is made from `src/assets/grimoire-logo.png` by
   `powershell -ExecutionPolicy Bypass -File scripts/make-icons.ps1`. Re-run it after changing the logo. The logo is 192×192, so the
   512px icons are enlarged; a 512px-or-larger logo would make them sharp.

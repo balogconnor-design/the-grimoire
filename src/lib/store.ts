@@ -31,20 +31,62 @@ export const UPGRADES: Record<number, UpgradeStep> = {
   5: ensureStores,
 };
 
+// ---------- Connection status (upgrades across tabs) ----------
+
+/**
+ * ok       — normal.
+ * blocked  — this tab needs to upgrade the database, but another tab with an older version still has it open.
+ * replaced — a newer version opened in another tab and needed the database, so this tab let go of it.
+ */
+export type DbStatus = 'ok' | 'blocked' | 'replaced';
+let dbStatus: DbStatus = 'ok';
+const dbStatusListeners = new Set<() => void>();
+function setDbStatus(next: DbStatus) {
+  if (dbStatus === next) return;
+  dbStatus = next;
+  dbStatusListeners.forEach((l) => l());
+}
+const subscribeDbStatus = (l: () => void) => { dbStatusListeners.add(l); return () => { dbStatusListeners.delete(l); }; };
+export const getDbStatus = () => dbStatus;
+export const useDbStatus = () => useSyncExternalStore(subscribeDbStatus, () => dbStatus);
+
+export const REPLACED_MESSAGE = 'The Grimoire was updated in another tab. Reload this tab to keep going.';
+
 let dbPromise: Promise<IDBPDatabase> | null = null;
-export function db() {
-  dbPromise ??= openDB(DB_NAME, DB_VERSION, {
+
+function open(): Promise<IDBPDatabase> {
+  const p: Promise<IDBPDatabase> = openDB(DB_NAME, DB_VERSION, {
     upgrade(d, oldVersion, newVersion) {
       for (let v = oldVersion + 1; v <= (newVersion ?? DB_VERSION); v++) UPGRADES[v]?.(d);
     },
+    // Another tab (an older version of the app) still has the database open, so the upgrade waits.
+    blocked: () => setDbStatus('blocked'),
+    // A newer version wants to upgrade: close our connection so it isn't stuck waiting on this tab.
+    // This tab's code is now out of date, so it stops saving until it is reloaded.
+    blocking: () => {
+      void p.then((d) => d.close());
+      const gone = Promise.reject(new Error(REPLACED_MESSAGE));
+      gone.catch(() => undefined);
+      dbPromise = gone;
+      setDbStatus('replaced');
+    },
+    // The browser closed the connection on its own (e.g. storage cleared): reopen on next use.
+    terminated: () => { if (dbPromise === p) dbPromise = null; },
   });
+  p.then(() => { if (dbStatus === 'blocked') setDbStatus('ok'); }, () => undefined);
+  return p;
+}
+
+export function db() {
+  dbPromise ??= open();
   return dbPromise;
 }
 
 /** Tests only: close and forget the connection so a fresh fake database can be opened. */
 export async function resetDbForTests() {
-  if (dbPromise) (await dbPromise).close();
+  if (dbPromise) await dbPromise.then((d) => d.close(), () => undefined);
   dbPromise = null;
+  setDbStatus('ok');
 }
 
 // ---------- Save-error reporting ----------
@@ -62,7 +104,7 @@ export const wasReported = (err: unknown) => typeof err === 'object' && err !== 
 export function reportSaveError(err: unknown) {
   if (typeof err === 'object' && err !== null) reported.add(err);
   const why = err instanceof Error ? err.message : String(err);
-  const msg = `Couldn't save your changes${why ? ` (${why})` : ''}. The screen now shows what is actually saved.`;
+  const msg = why === REPLACED_MESSAGE ? `Couldn't save your changes. ${REPLACED_MESSAGE}` : `Couldn't save your changes${why ? ` (${why})` : ''}. The screen now shows what is actually saved.`;
   if (!errorListeners.size) console.error(msg);
   errorListeners.forEach((l) => l(msg));
 }
