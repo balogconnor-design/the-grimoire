@@ -1,0 +1,8 @@
+Life tracker number fonts (digit-only subsets: 0-9, + and -, from Google Fonts).
+All are licensed under the SIL Open Font License 1.1: https://openfontlicense.org
+
+cinzel.woff2          Cinzel, Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+orbitron.woff2        Orbitron, Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron)
+bangers.woff2         Bangers, Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+creepster.woff2       Creepster, Copyright 2011 Sideshow (https://fonts.google.com/specimen/Creepster)
+press-start-2p.woff2  Press Start 2P, Copyright 2012 The Press Start 2P Project Authors (https://fonts.google.com/specimen/Press+Start+2P)

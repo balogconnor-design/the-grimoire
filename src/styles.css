@@ -1490,12 +1490,39 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-tap.plus { right: 0; justify-content: flex-end; padding-right: 6cqw; }
 .life-panel-info { position: relative; z-index: 2; pointer-events: none; place-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.5cqh; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); max-width: 70%; }
 .life-name { font-size: min(9cqh, 6cqw); font-weight: 650; max-width: 100%; }
-.life-total { font-size: min(42cqh, 30cqw); font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+.life-total { font-size: calc(min(42cqh, 30cqw) * var(--life-scale, 1)); font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; font-family: var(--life-font, inherit); color: var(--life-color, inherit); }
+/* Life number typefaces (lib/lifeStyle.ts): digit-only subsets, bundled so they work offline. */
+@font-face { font-family: 'Life Cinzel'; src: url('/fonts/cinzel.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Life Orbitron'; src: url('/fonts/orbitron.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Life Bangers'; src: url('/fonts/bangers.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Life Creepster'; src: url('/fonts/creepster.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Life Press Start'; src: url('/fonts/press-start-2p.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+.life-number-style { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.life-font-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.life-font-option { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; min-height: 76px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text); }
+.life-font-option.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.life-font-sample { flex: 1; display: grid; place-items: center; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.life-color-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.life-color-swatch { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; padding: 0; background: var(--panel-2); color: var(--text-2); font-weight: 700; cursor: pointer; overflow: hidden; }
+.life-color-swatch.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.life-color-swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.settings-block { flex-direction: column; align-items: stretch; }
+.settings-row.settings-block > span { flex: none; }
 .life-delta { min-height: 1.2em; font-size: min(10cqh, 7cqw); font-weight: 700; opacity: 0; transition: opacity 0.2s; }
 .life-delta.on { opacity: 1; }
 .life-delta.down { color: #ff8a93; }
 .life-delta.up { color: #7be0ad; }
 .life-warn { font-size: min(7cqh, 4.5cqw); font-weight: 700; color: #ffd166; }
+/* Poison / energy / rad by the life total (fixed colors on a dark pill, readable on any background). */
+.life-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; font-size: min(8cqh, 5.5cqw); }
+.life-badge { display: inline-flex; align-items: center; gap: 0.25em; padding: 0.1em 0.5em; border-radius: 999px; background: rgba(10, 10, 10, 0.7); color: #fff; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; text-shadow: none; }
+.life-badge.poison { color: #6be675; }
+.life-badge.poison.lethal { box-shadow: 0 0 0 2px #6be675; }
+.life-badge.energy { color: #ffe27a; }
+.life-badge.rad { color: #b8f25c; }
+.life-badge-icon { width: 1em; height: 1em; flex: none; display: inline-grid; place-items: center; line-height: 1; }
+.life-badge-icon.sym-poison { background: currentColor; -webkit-mask: url('/symbols/H.svg') center / contain no-repeat; mask: url('/symbols/H.svg') center / contain no-repeat; }
+.life-badge-icon.sym-energy { background: url('/symbols/E.svg') center / contain no-repeat; filter: invert(1); }
 .life-center { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 6px; }
 .life-center-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 1.2rem; display: grid; place-items: center; padding: 0; }
 .life-center-btn.main { width: 52px; height: 52px; }
