@@ -216,7 +216,11 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   seat, the left half of a panel is −1 and the right half +1, holding changes by 10, and the change since the last pause (e.g.
   "−7") shows briefly. Undo and redo cover every action, with quick taps on the same control as one step. The game is saved on
   every change (IndexedDB store `game`), so a refresh or a sleeping phone offers **Resume game**. The screen stays on during a
-  game (Screen Wake Lock, where the browser has it). Game logic is pure functions in `src/lib/game.ts` (tested in
+  game (Screen Wake Lock, where the browser has it). Each panel's ⚔ button opens its tools (inside the panel, so they face the
+  player): commander damage taken from each opposing commander (partners separately; a player with no commander set still deals
+  "<name>'s commander" damage), which also takes life; commander tax per commander ({2} per earlier cast); and Eliminate / Bring
+  back. At 21 from one commander a warning with an **Eliminate** button appears; players are never eliminated automatically.
+  Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
   `tests/game.test.ts`); screens in `src/pages/LifePage.tsx` and `src/components/LifeTable.tsx`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.
