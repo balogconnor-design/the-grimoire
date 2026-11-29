@@ -86,6 +86,79 @@ async function binderPhoto(page: Page): Promise<Buffer> {
   return Buffer.from(data, 'base64');
 }
 
+/**
+ * A PDF like a flatbed scanner saves: each page one JPEG at 300 dpi (DCTDecode), nothing else.
+ * Written by hand so the test needs no PDF library of its own.
+ */
+async function scannerPdf(page: Page, png: Buffer, pages: number): Promise<Buffer> {
+  const { jpeg, w, h } = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    return { jpeg: c.toDataURL('image/jpeg', 0.95).split(',')[1], w: img.width, h: img.height };
+  }, png.toString('base64'));
+  const image = Buffer.from(jpeg, 'base64');
+  const pw = (w * 72) / 300, ph = (h * 72) / 300; // points, so 300 dpi gives the image back pixel for pixel
+  const objs: Buffer[] = [];
+  const kids = Array.from({ length: pages }, (_, i) => `${3 + i * 3} 0 R`).join(' ');
+  objs.push(Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'));
+  objs.push(Buffer.from(`<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`));
+  for (let i = 0; i < pages; i++) {
+    const [pg, content, im] = [3 + i * 3, 4 + i * 3, 5 + i * 3];
+    const draw = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    objs[pg - 1] = Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${content} 0 R >>`);
+    objs[content - 1] = Buffer.from(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+    objs[im - 1] = Buffer.concat([
+      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n`),
+      image, Buffer.from('\nendstream'),
+    ]);
+  }
+  const parts: Buffer[] = [Buffer.from('%PDF-1.4\n')];
+  const offsets: number[] = [];
+  let at = parts[0].length;
+  objs.forEach((o, i) => {
+    const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]);
+    offsets.push(at); at += b.length; parts.push(b);
+  });
+  const xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  parts.push(Buffer.from(`${xref}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`));
+  return Buffer.concat(parts);
+}
+
+test('scan a PDF from a flatbed scanner: each page becomes a photo and is read', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  await withCsp(page);
+  await mockScryfall(page);
+  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
+    const ids = route.request().postDataJSON().identifiers as { name?: string; set?: string }[];
+    const data = ids.map((x) => (x.name === 'Lightning Bolt' ? BOLT_M10 : SOL_RING));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data, not_found: [] }) });
+  });
+
+  await page.goto('/#/collection');
+  await page.getByRole('button', { name: '+ Add cards' }).first().click();
+  await page.getByRole('button', { name: 'Scan photos' }).click();
+  const pdf = await scannerPdf(page, await cardPhoto(page), 2);
+  await page.getByTestId('scan-files').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: pdf });
+
+  // Two pages, two photos; scan just the first.
+  await expect(page.getByRole('img', { name: 'Photo 2' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Remove photo 2' }).click();
+  await page.getByRole('button', { name: 'Scan photo', exact: true }).click();
+
+  await expect(page.getByText('2 cards found')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('scan-tile').filter({ hasText: 'Lightning Bolt' })).toBeVisible();
+  await page.getByRole('button', { name: /Confirmed \(1\)/ }).click();
+  await expect(page.getByTestId('scan-tile').filter({ hasText: 'Sol Ring' })).toContainText('C21 #263');
+  expect(errors).toEqual([]);
+});
+
 test('scan a binder page: a grid over the pockets, each read as one card, empty pockets skipped', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
