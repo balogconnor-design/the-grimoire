@@ -50,7 +50,8 @@
   --on-art-2: #d7dce4;
   --on-art-gold: #f2c662;
 
-  --topbar-h: 52px;
+  /* Includes the status bar / notch: the Android app and installed web apps draw edge to edge (viewport-fit=cover). */
+  --topbar-h: calc(52px + env(safe-area-inset-top, 0px));
   color-scheme: dark;
   font-family: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   /* Type scale (2026-11-21): 12 / 13 / 15 / 17 / 20 / 24 px on a 15px base; 12px is the floor. */
@@ -1266,7 +1267,7 @@ button.alert-row:hover { background: var(--panel-2); }
 }
 
 /* Room for the notch, rounded corners and home bar (the viewport uses viewport-fit=cover). */
-.topbar { padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+.topbar { padding-top: env(safe-area-inset-top, 0px); padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
 .app-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .toasts { bottom: calc(18px + env(safe-area-inset-bottom)); }
 
@@ -1468,7 +1469,7 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-setup-player > .life-first-badge { position: absolute; top: -10px; right: 10px; margin: 0; }
 
 /* Life tracker: the table (components/LifeTable.tsx). Covers the whole screen, header included. */
-.life-table { position: fixed; inset: 0; z-index: 60; display: grid; gap: 4px; padding: 4px; background: #000; grid-auto-rows: 1fr; grid-auto-columns: 1fr; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.life-table { position: fixed; inset: 0; z-index: 60; display: grid; gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); background: #000; grid-auto-rows: 1fr; grid-auto-columns: 1fr; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .life-seat { position: relative; container-type: size; overflow: hidden; border-radius: 12px; }
 .life-panel { position: absolute; top: 50%; left: 50%; container-type: size; display: grid; overflow: hidden; border-radius: 12px; background: var(--panel); color: var(--text); }
 .life-panel-art { position: absolute; inset: 0; background: center 30% / cover no-repeat; }
