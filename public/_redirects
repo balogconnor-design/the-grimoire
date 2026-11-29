@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects. https://the-grimoire.app/download always gets the newest Android APK
+# (the release workflow attaches a copy named the-grimoire.apk to every release). No GitHub account needed.
+/download https://github.com/balogconnor-design/the-grimoire/releases/latest/download/the-grimoire.apk 302

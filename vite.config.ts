@@ -137,7 +137,8 @@ export default defineConfig({
         // someone scans (then cached by the rules below).
         globIgnores: ['404.html', 'tesseract/**', 'pdfjs/**', 'assets/pdfjs-*'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//], // the combo proxy is a server route, never the app shell
+        // Server routes, never the app shell: the combo proxy, and /download (a redirect to the latest APK, public/_redirects).
+        navigateFallbackDenylist: [/^\/api\//, /^\/download\/?$/],
         cleanupOutdatedCaches: true,
         // Scryfall's image hosts allow CORS, so fetch in cors mode: the cached copies are readable
         // and sized normally (opaque no-cors responses count as megabytes each against storage).
