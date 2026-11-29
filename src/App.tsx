@@ -7,6 +7,7 @@ import { HelpPage } from './pages/HelpPage';
 import { navigate, parseRoute, usePath } from './lib/router';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { DataSafety } from './components/DataSafety';
+import { CrashTest, ErrorBoundary } from './components/ErrorBoundary';
 import { isPortable } from './lib/device';
 import logoUrl from './assets/grimoire-logo.png';
 
@@ -64,10 +65,14 @@ export function App() {
       <DataSafety />
       <HoverArtLayer />
       <main>
-        {route.page === 'deck' ? <DeckPage key={route.id} id={route.id} />
-          : route.page === 'collection' ? <CollectionPage tab={route.tab} />
-            : route.page === 'help' ? <HelpPage />
-              : <Library />}
+        {/* Keyed by path: a crash shows the Reload screen here, and moving to another page clears it. */}
+        <ErrorBoundary key={path}>
+          {route.page === 'deck' ? <DeckPage key={route.id} id={route.id} />
+            : route.page === 'collection' ? <CollectionPage tab={route.tab} />
+              : route.page === 'help' ? <HelpPage />
+                : route.page === 'crash-test' ? <CrashTest />
+                  : <Library />}
+        </ErrorBoundary>
       </main>
       {/* The portable launcher already works offline, so it skips the service worker (which would
           otherwise keep serving the old app after the portable app folder is replaced). */}

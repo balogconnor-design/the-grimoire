@@ -1399,3 +1399,9 @@ button.alert-row:hover { background: var(--panel-2); }
 .own-price-btn { font-weight: 800; color: var(--muted); }
 .own-price-btn.on { color: var(--good); background: var(--accent-soft); }
 .owned-price { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 6px; }
+
+/* Crash screen (components/ErrorBoundary.tsx) */
+.crash-screen { max-width: 520px; margin: 48px auto; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); text-align: center; }
+.crash-screen h2 { margin-top: 0; }
+.crash-message { overflow-wrap: anywhere; }
+.crash-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }

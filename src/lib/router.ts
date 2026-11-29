@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Hash routes: #/, #/deck/<id>, #/collection[/<tab>], #/help. Add a page by adding a Route variant and
+// Hash routes: #/, #/deck/<id>, #/collection[/<tab>], #/help, #/crash-test. Add a page by adding a Route variant and
 // a pattern to ROUTES; App.tsx renders by `route.page`.
 
 export const COLLECTION_TABS = ['overview', 'inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch'] as const;
@@ -10,7 +10,8 @@ export type Route =
   | { page: 'home' }
   | { page: 'deck'; id: string }
   | { page: 'collection'; tab: CollectionTab }
-  | { page: 'help' };
+  | { page: 'help' }
+  | { page: 'crash-test' };
 
 /** Old tab names still found in bookmarks and links. */
 const TAB_ALIASES: Record<string, CollectionTab> = { sales: 'transactions' };
@@ -25,6 +26,8 @@ const ROUTES: { pattern: RegExp; route: (m: RegExpMatchArray) => Route }[] = [
   { pattern: /^\/deck\/([^/]+)/, route: (m) => ({ page: 'deck', id: m[1] }) },
   { pattern: /^\/collection(?:\/(\w+))?/, route: (m) => ({ page: 'collection', tab: collectionTab(m[1]) }) },
   { pattern: /^\/help/, route: () => ({ page: 'help' }) },
+  // Throws on purpose, to check the crash screen (see ErrorBoundary.tsx).
+  { pattern: /^\/crash-test/, route: () => ({ page: 'crash-test' }) },
 ];
 
 /** The route for a path such as "/collection/watch" (the part of the URL after "#"). */
