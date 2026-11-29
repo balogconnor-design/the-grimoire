@@ -207,7 +207,8 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 - If a save fails, the app says so and reloads the affected data from storage, so what you see matches what is saved.
 
 ### Look
-- **Theme:** dark grey with a violet accent (buttons, links, charts); a light theme is a click away (☀ / ☾ in the top bar).
+- **Settings (⚙ in the top bar, `#/settings`):** one page for Grimoire-wide settings, all kept in the one settings record in IndexedDB (`useSettings` / `setSettings` in `store.ts`). Sections: Appearance, Decks (default format for new and imported decks), Collection (condition-adjusted values, buy list options), Card data (EDHREC, Scryfall oracle tags) and Backup. Add a section in the `SECTIONS` list in `src/pages/SettingsPage.tsx`. View choices that the app simply remembers (list or grid, column widths, open panels) stay where they are.
+- **Themes (Settings → Appearance):** presets Dark (the default), Light, Midnight, Forest, Parchment and High contrast, each set by four key colors (background, panels, text, accent). Any of the four can be changed with a color picker; `src/lib/themes.ts` works out the rest of the palette and checks WCAG AA contrast (4.5:1), warning when text would be hard to read. Text over card art uses fixed `--on-art` colors that themes never change. `public/theme-boot.js` applies the saved theme before the app loads, so there is no flash of the wrong colors. Tested in `tests/themes.test.ts`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.
 
