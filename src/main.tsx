@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ToastProvider } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { loadAll } from './lib/store';
+import { getSettings, loadAll, onSettingsChange } from './lib/store';
+import { applyTheme } from './lib/themes';
 import { loadSymbology } from './lib/scryfall';
 import { autoRefreshCollection, backfillLedger } from './lib/collection';
 import { watchScryfallTagSettings } from './lib/scryfallTags';
@@ -16,6 +17,8 @@ void loadAll().then(async () => {
 });
 // Scryfall tags (opt-in): the bundled data loads the first time they are turned on.
 watchScryfallTagSettings();
+// Theme: public/theme-boot.js applied the last one before load; follow the saved setting from here on.
+onSettingsChange(() => applyTheme(getSettings().theme));
 // Symbols used to be cached for a year without re-checking; drop that cache so a bad copy can't stick.
 if (typeof caches !== 'undefined') void caches.delete('scryfall-symbols').catch(() => undefined);
 void loadSymbology();

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Deck, DeckEntry } from '../types';
-import { useDecks, saveDeck, deleteDeck, pricesT, wasReported } from '../lib/store';
+import { useDecks, saveDeck, deleteDeck, pricesT, wasReported, getSettings } from '../lib/store';
 import { deckTrend } from '../lib/collection';
 import { DeltaBadge } from '../components/Money';
 import type { PriceSnapshot } from '../types';
@@ -230,7 +230,7 @@ function DeckTile({ deck, matches, coverage, snaps, onTagClick }: { deck: Deck; 
 
 function NewDeckModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
-  const [format, setFormat] = useState('commander');
+  const [format, setFormat] = useState(() => getSettings().defaultFormat ?? 'commander');
   const fmt = getFormat(format);
 
   const submit = async (e: FormEvent) => {
@@ -273,7 +273,7 @@ const FORMAT_GROUPS = ['Commander', 'Constructed', 'Digital', 'Other'] as const;
 function ImportDeckModal({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState<string>();
-  const [format, setFormat] = useState('commander');
+  const [format, setFormat] = useState(() => getSettings().defaultFormat ?? 'commander');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

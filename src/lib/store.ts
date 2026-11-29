@@ -1,6 +1,7 @@
 import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { useSyncExternalStore } from 'react';
 import { recordChanges } from './deckHistory';
+import type { ThemeChoice } from './themes';
 import type { CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
 
 // Internal name: renaming it makes existing data unreadable. Keep "deckforge".
@@ -300,6 +301,10 @@ export interface Settings {
   hiddenScryfallTags?: string[];
   /** Existing lots were written into the transaction ledger as "bought" rows. */
   ledgerBackfilled?: boolean;
+  /** Settings → Appearance. Unset until first changed (then the old dark/light choice is used). */
+  theme?: ThemeChoice;
+  /** Format picked first when creating or importing a deck. */
+  defaultFormat?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = { buyListMode: 'sum', ignoreBasics: true, conditionAdjust: false };

@@ -1069,6 +1069,38 @@ test('installable and works offline after the first visit', async ({ browser, br
   await ctx.close();
 });
 
+test('settings: themes and custom colors apply everywhere and survive a reload, default format is used', async ({ page, isMobile }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+
+  // A preset.
+  await page.getByRole('radio', { name: 'Midnight' }).click();
+  await expect.poll(bg).toBe('#0f1522');
+  if (!isMobile) await page.screenshot({ path: 'test-results/settings-midnight.png', fullPage: true });
+  else await page.screenshot({ path: 'test-results/settings-mobile.png', fullPage: true });
+
+  // A custom text color that's too dark warns, and Reset brings the preset back.
+  await page.getByLabel('Text color').fill('#333333');
+  await expect(page.locator('.contrast-report')).toContainText('hard to read');
+  await page.getByRole('button', { name: 'Reset to Midnight' }).click();
+  await expect(page.locator('.contrast-report')).toContainText('meets WCAG AA');
+
+  // The theme is applied before the app loads after a reload.
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--bg'))).toBe('#0f1522');
+  await expect.poll(bg).toBe('#0f1522');
+
+  // Default format for new decks.
+  await page.getByLabel('Default format').selectOption('modern');
+  await page.locator('.main-nav').getByRole('button', { name: 'Search & Decks' }).click();
+  await page.getByRole('button', { name: '+ New deck' }).first().click();
+  await expect(page.locator('.new-deck-form select')).toHaveValue('modern');
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

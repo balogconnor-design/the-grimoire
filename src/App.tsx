@@ -1,5 +1,6 @@
 import { HoverArtLayer } from './components/HoverArt';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { SettingsPage } from './pages/SettingsPage';
 import { Library } from './pages/Library';
 import { DeckPage } from './pages/DeckPage';
 import { CollectionPage } from './pages/CollectionPage';
@@ -11,34 +12,9 @@ import { CrashTest, ErrorBoundary } from './components/ErrorBoundary';
 import { isPortable } from './lib/device';
 import logoUrl from './assets/grimoire-logo.png';
 
-const THEME_COLOR: Record<string, string> = { dark: '#141414', light: '#f3f5f8' };
-
-type Theme = 'dark' | 'light';
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      return (localStorage.getItem('deckforge.theme') as Theme) || 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    // Colors the browser/phone status bar to match, including the installed app.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
-    try {
-      localStorage.setItem('deckforge.theme', theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))];
-}
-
 export function App() {
   const path = usePath();
   const route = useMemo(() => parseRoute(path), [path]);
-  const [theme, toggleTheme] = useTheme();
   const section = route.page;
 
   useEffect(() => {
@@ -58,9 +34,7 @@ export function App() {
         </nav>
         <span className="muted small topbar-tag">card data from Scryfall</span>
         <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about">?</button>
-        <button className="icon-btn theme-btn" onClick={toggleTheme} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} aria-label="Toggle theme">
-          {theme === 'dark' ? '☀' : '☾'}
-        </button>
+        <button className={`icon-btn theme-btn ${section === 'settings' ? 'on' : ''}`} onClick={() => navigate('/settings')} title="Settings" aria-label="Settings">⚙</button>
       </header>
       <DataSafety />
       <HoverArtLayer />
@@ -70,6 +44,7 @@ export function App() {
           {route.page === 'deck' ? <DeckPage key={route.id} id={route.id} />
             : route.page === 'collection' ? <CollectionPage tab={route.tab} />
               : route.page === 'help' ? <HelpPage />
+              : route.page === 'settings' ? <SettingsPage />
                 : route.page === 'crash-test' ? <CrashTest />
                   : <Library />}
         </ErrorBoundary>
