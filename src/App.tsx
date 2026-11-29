@@ -1,6 +1,7 @@
 import { HoverArtLayer } from './components/HoverArt';
 import { useEffect, useMemo } from 'react';
 import { SettingsPage } from './pages/SettingsPage';
+import { LifePage } from './pages/LifePage';
 import { Library } from './pages/Library';
 import { DeckPage } from './pages/DeckPage';
 import { CollectionPage } from './pages/CollectionPage';
@@ -31,6 +32,7 @@ export function App() {
         <nav className="main-nav" aria-label="Main">
           <button className={`nav-link ${section === 'home' || section === 'deck' ? 'on' : ''}`} onClick={() => navigate('/')}>Search & Decks</button>
           <button className={`nav-link ${section === 'collection' ? 'on' : ''}`} onClick={() => navigate('/collection')}>Collection</button>
+          <button className={`nav-link ${section === 'life' ? 'on' : ''}`} onClick={() => navigate('/life')}>Life</button>
         </nav>
         <span className="muted small topbar-tag">card data from Scryfall</span>
         <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about">?</button>
@@ -45,6 +47,7 @@ export function App() {
             : route.page === 'collection' ? <CollectionPage tab={route.tab} />
               : route.page === 'help' ? <HelpPage />
               : route.page === 'settings' ? <SettingsPage />
+              : route.page === 'life' ? <LifePage />
                 : route.page === 'crash-test' ? <CrashTest />
                   : <Library />}
         </ErrorBoundary>

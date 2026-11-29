@@ -1101,6 +1101,54 @@ test('settings: themes and custom colors apply everywhere and survive a reload, 
   expect(errors).toEqual([]);
 });
 
+test('life tracker: set up, tap and hold, undo and redo, resume after a reload', async ({ page, isMobile }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.locator('.main-nav').getByRole('button', { name: 'Life' }).click();
+  await page.getByRole('radio', { name: '3' }).first().click();
+  await page.getByRole('radio', { name: '30' }).click();
+  await page.getByLabel('Player name').first().fill('Ana');
+  await page.getByRole('button', { name: '🎲 Who goes first?' }).click();
+  await expect(page.locator('.life-setup-player.first .life-first-badge')).toBeVisible();
+  await page.getByRole('button', { name: 'Start game' }).click();
+
+  const panels = page.locator('.life-panel');
+  await expect(panels).toHaveCount(3);
+  const ana = page.locator('.life-panel', { hasText: 'Ana' });
+  await expect(ana.locator('.life-total')).toHaveText('30');
+  await page.screenshot({ path: `test-results/life-${isMobile ? 'portrait' : 'landscape'}.png` });
+
+  // Three quick taps: one undo step. The running change shows.
+  const minus = page.getByRole('button', { name: 'Ana minus 1 life (hold for 10)' });
+  for (let i = 0; i < 3; i++) await minus.click();
+  await expect(ana.locator('.life-total')).toHaveText('27');
+  await expect(ana.locator('.life-delta')).toHaveText('-3');
+  // Hold for 10.
+  const plus = page.getByRole('button', { name: 'Ana plus 1 life (hold for 10)' });
+  const box = (await plus.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+  await expect(ana.locator('.life-total')).toHaveText('37');
+  await page.waitForTimeout(1600); // past the grouping window
+  await minus.click();
+  await expect(ana.locator('.life-total')).toHaveText('36');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(ana.locator('.life-total')).toHaveText('37');
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(ana.locator('.life-total')).toHaveText('36');
+
+  // Saved on every change: a reload offers to resume.
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume game' }).click();
+  await expect(page.locator('.life-panel', { hasText: 'Ana' }).locator('.life-total')).toHaveText('36');
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'Back to The Grimoire' }).click();
+  await expect(page.locator('.life-table')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

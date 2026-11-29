@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { changeLife, redo, rematch, undo, warnings, type Game, type Player } from '../lib/game';
+
+/** One seat: its grid area and how far its panel turns to face that side of the table. */
+interface Seat { area: string; rotate: 0 | 90 | 180 | 270 }
+
+/**
+ * Seat layouts for each player count. Portrait screens seat players down the long sides (left
+ * column turned 90°, right column 270°), with the odd player at the bottom end; landscape screens
+ * seat them along the top (180°) and bottom (0°).
+ */
+export function seatLayout(count: number, portrait: boolean): { areas: string; seats: Seat[] } {
+  const s = (area: string, rotate: Seat['rotate']): Seat => ({ area, rotate });
+  if (count <= 2) return { areas: '"a" "b"', seats: [s('a', 180), s('b', 0)] };
+  if (portrait) {
+    switch (count) {
+      case 3: return { areas: '"a b" "c c"', seats: [s('a', 90), s('b', 270), s('c', 0)] };
+      case 4: return { areas: '"a b" "c d"', seats: [s('a', 90), s('b', 270), s('c', 90), s('d', 270)] };
+      case 5: return { areas: '"a b" "c d" "e e"', seats: [s('a', 90), s('b', 270), s('c', 90), s('d', 270), s('e', 0)] };
+      default: return { areas: '"a b" "c d" "e f"', seats: [s('a', 90), s('b', 270), s('c', 90), s('d', 270), s('e', 90), s('f', 270)] };
+    }
+  }
+  switch (count) {
+    case 3: return { areas: '"a a" "b c"', seats: [s('a', 180), s('b', 0), s('c', 0)] };
+    case 4: return { areas: '"a b" "c d"', seats: [s('a', 180), s('b', 180), s('c', 0), s('d', 0)] };
+    case 5: return { areas: '"a a b b c c" "d d d e e e"', seats: [s('a', 180), s('b', 180), s('c', 180), s('d', 0), s('e', 0)] };
+    default: return { areas: '"a b c" "d e f"', seats: [s('a', 180), s('b', 180), s('c', 180), s('d', 0), s('e', 0), s('f', 0)] };
+  }
+}
+
+function usePortrait() {
+  const get = () => window.innerHeight >= window.innerWidth;
+  const [portrait, setPortrait] = useState(get);
+  useEffect(() => {
+    const on = () => setPortrait(get());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return portrait;
+}
+
+/** Keep the screen on during a game. Browsers without the Wake Lock API just use their normal timeout. */
+function useWakeLock() {
+  useEffect(() => {
+    type Sentinel = { release: () => Promise<void> };
+    const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<Sentinel> } }).wakeLock;
+    if (!wl) return;
+    let lock: Sentinel | null = null;
+    let live = true;
+    const request = () => { if (document.visibilityState === 'visible') wl.request('screen').then((l) => { if (live) lock = l; else void l.release(); }, () => undefined); };
+    request();
+    // The lock is dropped whenever the page is hidden; take it again on return.
+    document.addEventListener('visibilitychange', request);
+    return () => { live = false; document.removeEventListener('visibilitychange', request); void lock?.release().catch(() => undefined); };
+  }, []);
+}
+
+export function LifeTable({ game, onChange, onNewGame, onExit, renderExtras }: {
+  game: Game;
+  onChange: (g: Game) => void;
+  onNewGame: () => void;
+  onExit: () => void;
+  /** Extra controls on each panel (commander damage, counters…), added by later stages. */
+  renderExtras?: (p: Player) => ReactNode;
+}) {
+  const portrait = usePortrait();
+  useWakeLock();
+  const [menu, setMenu] = useState(false);
+  const { areas, seats } = seatLayout(game.players.length, portrait);
+  // Latest game for handlers that fire later (hold-to-repeat timers).
+  const ref = useRef(game);
+  ref.current = game;
+  const apply = (fn: (g: Game) => Game) => onChange(fn(ref.current));
+
+  return (
+    <div className="life-table" style={{ gridTemplateAreas: areas }}>
+      {game.players.map((p, i) => (
+        <div key={p.id} className="life-seat" style={{ gridArea: seats[i].area }}>
+          <PlayerPanel
+            player={p} rotate={seats[i].rotate} first={game.firstPlayer === p.id && game.past.length === 0}
+            onLife={(d) => apply((g) => changeLife(g, p.id, d))}
+            extras={renderExtras?.(p)}
+          />
+        </div>
+      ))}
+      <div className="life-center">
+        <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo">↶</button>
+        <button className="life-center-btn main" onClick={() => setMenu(true)} aria-label="Game menu">☰</button>
+        <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo">↷</button>
+      </div>
+      {menu && (
+        <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
+          <div className="life-menu panel" role="dialog" aria-label="Game menu" onClick={(e) => e.stopPropagation()}>
+            <button className="btn" onClick={() => { setMenu(false); apply(rematch); }}>Rematch (same players)</button>
+            <button className="btn" onClick={() => { setMenu(false); onNewGame(); }}>New game</button>
+            <button className="btn" onClick={() => { setMenu(false); onExit(); }}>Back to The Grimoire</button>
+            <p className="muted small">The game is saved as you play. Come back to the Life tracker to resume it.</p>
+            <button className="btn btn-ghost" onClick={() => setMenu(false)}>Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const HOLD_MS = 450;
+const REPEAT_MS = 450;
+const HOLD_STEP = 10;
+
+/** Tap for ±1; hold for ±10 now and every REPEAT_MS after. */
+function useHold(onStep: (n: number) => void) {
+  const t = useRef<number | undefined>(undefined);
+  const stop = () => { window.clearTimeout(t.current); window.clearInterval(t.current); t.current = undefined; };
+  useEffect(() => stop, []);
+  return (dir: 1 | -1) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      stop();
+      onStep(dir);
+      t.current = window.setTimeout(() => {
+        onStep(dir * (HOLD_STEP - 1)); // the tap already counted 1
+        t.current = window.setInterval(() => onStep(dir * HOLD_STEP), REPEAT_MS);
+      }, HOLD_MS);
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+}
+
+/** The change since the player's last pause (e.g. "-7"), shown for a moment after taps. */
+function useRunningChange(life: number) {
+  const prev = useRef(life);
+  const [delta, setDelta] = useState(0);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const d = life - prev.current;
+    prev.current = life;
+    if (!d) return;
+    setDelta((x) => x + d);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setDelta(0), 1800);
+  }, [life]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return delta;
+}
+
+function PlayerPanel({ player: p, rotate, first, onLife, extras }: {
+  player: Player; rotate: Seat['rotate']; first: boolean; onLife: (d: number) => void; extras?: ReactNode;
+}) {
+  const hold = useHold(onLife);
+  const delta = useRunningChange(p.life);
+  const warn = warnings(p);
+  const art = p.commanders[0]?.art;
+  const sideways = rotate === 90 || rotate === 270;
+  const style: CSSProperties = {
+    width: sideways ? '100cqh' : '100cqw',
+    height: sideways ? '100cqw' : '100cqh',
+    transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
+  };
+  return (
+    <section className={`life-panel ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
+      {art && <div className="life-panel-art" style={{ backgroundImage: `url("${art}")` }} />}
+      <button className="life-tap minus" aria-label={`${p.name} minus 1 life (hold for 10)`} {...hold(-1)}><span aria-hidden>−</span></button>
+      <button className="life-tap plus" aria-label={`${p.name} plus 1 life (hold for 10)`} {...hold(1)}><span aria-hidden>+</span></button>
+      <div className="life-panel-info">
+        <span className="life-name truncate">{p.name}{first && <span className="life-first-badge">Goes first</span>}</span>
+        <span className="life-total">{p.life}</span>
+        <span className={`life-delta ${delta ? 'on' : ''} ${delta < 0 ? 'down' : 'up'}`} aria-live="polite">{delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : ''}</span>
+        {warn.length > 0 && <span className="life-warn">⚠ {warn.join(' · ')}</span>}
+        {p.eliminated && <span className="life-warn">Eliminated</span>}
+      </div>
+      {extras && <div className="life-extras">{extras}</div>}
+    </section>
+  );
+}
