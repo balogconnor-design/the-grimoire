@@ -3,6 +3,7 @@
 
 import { isNativeApp } from './device';
 import { getSettings, notificationsT, setSettings } from './store';
+import type { AppNotification } from '../types';
 
 export const RELEASES_API = 'https://api.github.com/repos/balogconnor-design/the-grimoire/releases/latest';
 export const RELEASES_PAGE = 'https://github.com/balogconnor-design/the-grimoire/releases/latest';
@@ -42,6 +43,13 @@ export async function checkForUpdate({ force = false, fetcher = fetch, current =
     }, false);
   }
   return version;
+}
+
+/** The newest version that update notices know of, if it's newer than this app (else null). */
+export function newestUpdate(list: Pick<AppNotification, 'kind' | 'version'>[], current = __APP_VERSION__): string | null {
+  let best: string | null = null;
+  for (const n of list) if (n.kind === 'update' && n.version && compareVersions(n.version, best ?? current) > 0) best = n.version;
+  return best;
 }
 
 /** On launch in the Android app (quietly: no network, no notice). */

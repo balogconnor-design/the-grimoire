@@ -4,6 +4,9 @@ import { Modal } from './Modal';
 import { alertOn, KEEP_NOTIFICATIONS_DAYS } from '../lib/alerts';
 import { getCollection } from '../lib/scryfall';
 import { KIND_LABEL, notificationDetail, OPEN_INBOX_EVENT } from '../lib/systemNotify';
+import { isNativeApp } from '../lib/device';
+import { compareVersions } from '../lib/updates';
+import { UpdateInstall } from './UpdateInstall';
 import { notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
 import type { AlertKind, AppNotification, Card } from '../types';
 
@@ -58,12 +61,17 @@ function InboxModal({ onClose }: { onClose: () => void }) {
   const list = notificationsT.useAll();
   const [viewing, setViewing] = useState<Card | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [updating, setUpdating] = useState<AppNotification | null>(null);
   const setRead = (n: AppNotification, read: boolean) => void notificationsT.put({ ...n, read }, false).catch(() => undefined);
 
   const openCard = async (n: AppNotification) => {
     if (!n.read) setRead(n, true);
-    // An update opens its release page (in the browser, outside the app) to download the new APK.
-    if (n.kind === 'update') { if (n.url) window.open(n.url, '_blank', 'noopener'); return; }
+    // An update not yet installed offers to download and install it; otherwise the release page (in the browser).
+    if (n.kind === 'update') {
+      if (isNativeApp() && n.version && compareVersions(n.version, __APP_VERSION__) > 0) setUpdating(n);
+      else if (n.url) window.open(n.url, '_blank', 'noopener');
+      return;
+    }
     const watched = watchT.all().find((w) => w.card.id === n.cardId)?.card;
     if (watched) { setViewing(watched); return; }
     try {
@@ -110,6 +118,12 @@ function InboxModal({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {viewing && <CardModal card={viewing} onClose={() => setViewing(null)} />}
+      {updating?.version && (
+        <Modal onClose={() => setUpdating(null)} title={`Update to ${updating.version}`}>
+          {updating.notes && <pre className="update-notes small">{updating.notes}</pre>}
+          <UpdateInstall version={updating.version} />
+        </Modal>
+      )}
     </Modal>
   );
 }

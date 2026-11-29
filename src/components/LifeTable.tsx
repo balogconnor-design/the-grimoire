@@ -115,7 +115,8 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
           />
         </div>
       ))}
-      <div className="life-center">
+      {/* Solo: at the top of the one panel, clear of the life total in the middle. */}
+      <div className={`life-center${game.players.length === 1 ? ' solo' : ''}`}>
         <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo">↶</button>
         <button className="life-center-btn main" onClick={() => setMenu('main')} aria-label="Game menu">☰</button>
         <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo">↷</button>
