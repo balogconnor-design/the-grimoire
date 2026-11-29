@@ -504,6 +504,7 @@ export async function refreshCollectionPrices(onProgress?: (done: number, total:
     ...d, pricesUpdatedAt: now, entries: d.entries.map((e) => (fresh.has(e.card.id) ? { ...e, card: fresh.get(e.card.id)! } : e)),
   })), false);
   await writeSnapshot([...fresh.values()]);
+  await trimPriceHistory();
   setSettings({ lastCollectionRefresh: Date.now() });
   return fresh.size;
 }
@@ -516,6 +517,50 @@ export async function writeSnapshot(cards: Card[]) {
   const now = Date.now();
   const snap: PriceSnapshot = { id, prices, createdAt: prev?.createdAt ?? now, updatedAt: now };
   await pricesT.put(snap, false);
+}
+
+/** Days of price history kept one snapshot per day; older ones are merged into one per week. */
+export const DAILY_PRICE_DAYS = 90;
+
+/** Whole days since 1970-01-01 for a YYYY-MM-DD snapshot id (no time zones involved). */
+const dayNumber = (id: string) => {
+  const [y, m, d] = id.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / DAY);
+};
+
+/**
+ * Which snapshots to merge: those older than DAILY_PRICE_DAYS, grouped by Monday-to-Sunday week. Each
+ * week becomes one snapshot under its newest date, holding every card seen that week (a later day's
+ * price wins), so no card's history disappears. Returns the merged rows to write and the ids to delete.
+ */
+export function planPriceTrim(snaps: PriceSnapshot[], todayId: string): { put: PriceSnapshot[]; remove: string[] } {
+  const cutoff = dayNumber(todayId) - DAILY_PRICE_DAYS;
+  const weeks = new Map<number, PriceSnapshot[]>();
+  for (const s of snaps) {
+    const n = dayNumber(s.id);
+    if (!(n < cutoff)) continue; // also skips an id that isn't a date
+    const week = Math.floor((n + 3) / 7); // day 0 (1970-01-01) was a Thursday; weeks start on Monday
+    weeks.set(week, [...(weeks.get(week) ?? []), s]);
+  }
+  const put: PriceSnapshot[] = [];
+  const remove: string[] = [];
+  for (const group of weeks.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => a.id.localeCompare(b.id));
+    const newest = group[group.length - 1];
+    const prices = Object.assign({}, ...group.map((s) => s.prices)) as PriceSnapshot['prices'];
+    put.push({ ...newest, prices, createdAt: Math.min(...group.map((s) => s.createdAt)) });
+    remove.push(...group.slice(0, -1).map((s) => s.id));
+  }
+  return { put, remove };
+}
+
+/** Keep price history small: daily for the last DAILY_PRICE_DAYS days, weekly before that. */
+export async function trimPriceHistory() {
+  const { put, remove } = planPriceTrim(pricesT.all(), today());
+  // Merged weeks are written before the extra days go, so a failed delete never loses a price.
+  await pricesT.putMany(put, false);
+  if (remove.length) await pricesT.removeMany(remove);
 }
 
 /** Refresh at most once a day, on app start. */
