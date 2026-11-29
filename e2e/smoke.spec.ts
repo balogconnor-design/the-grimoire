@@ -895,9 +895,11 @@ test('#tag search and the tag browser find tagged cards', async ({ page, isMobil
   await tagBox.fill('ramp');
   await tagBox.press('Enter');
   await page.locator('.modal-close').click();
+  await expect(page.locator('.modal')).toHaveCount(0);
 
   // The tag browser on the main page lists the tag and opens into its cards.
-  await page.goto('/');
+  // Closing the window steps back in history; if that lands mid-navigation the goto is aborted, so try once more.
+  await page.goto('/').catch(() => page.goto('/'));
   await page.getByRole('button', { name: '🏷 Tags', exact: true }).click();
   const pick = page.locator('.tag-pick', { hasText: 'ramp' });
   await expect(pick).toContainText('1');
