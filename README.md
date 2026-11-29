@@ -83,6 +83,9 @@ calls Scryfall directly and saves everything in that browser, as in the other ve
   newer version opens elsewhere and needs to upgrade, an older tab closes its connection, stops saving and shows "updated in
   another tab" with Reload (`DataSafety.tsx`). A tab that has to wait shows "Waiting for another tab" and continues once the other
   closes. Tested in `tests/db-upgrade.test.ts`.
+- **Scryfall rate limits:** every Scryfall request goes through one queue in `src/lib/scryfall.ts`, at most about 9 a second. If
+  Scryfall still answers 429 (too many requests), the request is retried once after its `Retry-After` wait (1 second if it gives
+  none), and the queue waits too. A wait over 30 seconds fails straight away instead. Tested in `tests/scryfall-retry.test.ts`.
 - **Crash screen:** `src/components/ErrorBoundary.tsx`. `App.tsx` wraps each page in one, keyed by path, so a crash shows
   "Something went wrong" with Reload and Copy error details while the header keeps working, and moving to another page clears it.
   `main.tsx` wraps the whole app in another as a last resort. `#/crash-test` throws on purpose to check it (e2e test in `smoke.spec.ts`).
