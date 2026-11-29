@@ -1102,6 +1102,7 @@ test('settings: themes and custom colors apply everywhere and survive a reload, 
 });
 
 test('life tracker: set up, tap and hold, undo and redo, resume after a reload', async ({ page, isMobile }) => {
+  test.setTimeout(60_000); // waits out the undo grouping window; slow on CI's WebKit
   const errors = watchErrors(page);
   await open(page);
   await page.locator('.main-nav').getByRole('button', { name: 'Life' }).click();
@@ -1142,6 +1143,7 @@ test('life tracker: set up, tap and hold, undo and redo, resume after a reload',
   // Saved on every change: a reload offers to resume. (Wait for the write to land: a reload within
   // milliseconds of a tap can beat it.)
   await expect.poll(() => page.evaluate(() => new Promise<number | undefined>((resolve) => {
+    setTimeout(() => resolve(undefined), 2000); // never hang: poll again instead
     const req = indexedDB.open('deckforge');
     req.onsuccess = () => {
       const get = req.result.transaction('game').objectStore('game').get('current');
