@@ -4,7 +4,7 @@ import { CardModal } from '../components/CardModal';
 import { hideArt, hoverArtProps } from '../components/HoverArt';
 import type { Card, PurchasedDeck, SaleRecord, TxKind } from '../types';
 import { collectionT, decksT, ownedDecksT, pricesT, salesT } from '../lib/store';
-import { computePL, FINISH_LABEL, isDisposal, lotsTrend, realizedPL, spentOn, valueSeries } from '../lib/collection';
+import { computePL, dateKey, FINISH_LABEL, isDisposal, lotsTrend, realizedPL, spentOn, valueSeries } from '../lib/collection';
 import {
   exportSummary, exportTransactions, inRange, KIND_LABEL, lotsOfPurchasedDeck, PERIODS, summarizeByPeriod, VENUES, whereLabel, type Period,
 } from '../lib/ledger';
@@ -39,7 +39,8 @@ const RANGES: { id: string; label: string; days?: number }[] = [
   { id: 'all', label: 'All time' }, { id: '7', label: '7 days', days: 7 }, { id: '30', label: '30 days', days: 30 },
   { id: '90', label: '90 days', days: 90 }, { id: '365', label: '12 months', days: 365 }, { id: 'ytd', label: 'This year' }, { id: 'custom', label: 'Custom' },
 ];
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+// Local date, like the dates on the transactions (toISOString would give the UTC date, a day off in the evening).
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return dateKey(d); };
 
 export function Transactions() {
   const [viewing, setViewing] = useState<Card | null>(null);
