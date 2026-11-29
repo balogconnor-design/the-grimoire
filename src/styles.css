@@ -1574,3 +1574,6 @@ button.alert-row:hover { background: var(--panel-2); }
   .nav-long { display: none; }
   .topbar .icon-btn { min-width: 32px; padding-left: 4px; padding-right: 4px; }
 }
+.restore-modes { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.restore-modes .radio { align-items: flex-start; gap: 8px; }
+.restore-modes .radio input { margin-top: 4px; }

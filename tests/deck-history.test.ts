@@ -158,7 +158,7 @@ describe('changelog and snapshots in storage', () => {
     await saveDeck(d);
     addCard(d.id, card('Sol Ring'));
     await saveSnapshot(d.id, 'keep me');
-    const { backup, summary } = parseBackup(JSON.stringify(makeBackup()));
+    const { backup, summary } = parseBackup(JSON.stringify(await makeBackup()));
     expect(summary.deckSnapshots).toBe(1);
     await freshDb();
     await restoreBackup(backup);
