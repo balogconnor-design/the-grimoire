@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkForUpdate, compareVersions } from '../src/lib/updates';
+import { checkForUpdate, compareVersions, newestUpdate } from '../src/lib/updates';
+import { apkUrl } from '../src/lib/apkUpdate';
 import { notificationsT } from '../src/lib/store';
 import { freshDb } from './helpers';
 
@@ -25,6 +26,13 @@ describe('update check', () => {
     const notes = notificationsT.all().filter((n) => n.kind === 'update');
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ version: '0.9.0', url: 'https://example.test/v0.9.0', read: false });
+  });
+
+  it('knows the newest version still to install, and where its APK is', () => {
+    const u = (version: string) => ({ kind: 'update' as const, version });
+    expect(newestUpdate([u('0.9.1.0'), u('0.9.2.0'), { kind: 'below' }], '0.9.1.0')).toBe('0.9.2.0');
+    expect(newestUpdate([u('0.9.1.0')], '0.9.1.0')).toBeNull();
+    expect(apkUrl('0.9.2.0')).toBe('https://github.com/balogconnor-design/the-grimoire/releases/download/v0.9.2.0/the-grimoire-0.9.2.0.apk');
   });
 
   it('ignores drafts and pre-releases', async () => {
