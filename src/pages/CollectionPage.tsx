@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { AlertToggles } from '../components/Inbox';
 import type { Card, CollectionItem, Intent } from '../types';
 import {
   collectionT, decksT, pricesT, salesT, setSettings, useSettings, watchT,
@@ -807,6 +808,7 @@ function Watchlist() {
         </div>
       )}
 
+      <AlertToggles compact />
       {watch.length === 0 && buyIntent.length === 0 ? (
         <div className="empty">Watch cards you want and set a buy-at price — you'll see when the market reaches it. You can also watch from any card's details.</div>
       ) : (
@@ -832,6 +834,8 @@ function Watchlist() {
                     <td className="num">
                       {formatUSD(w.targetPrice)}
                       {hit ? <div className="hit-badge">▼ at target</div> : gap != null && <div className="muted tiny-label">{gap.toFixed(0)}% above</div>}
+                      {w.targetAbove != null && <div className="muted tiny-label">alert at {formatUSD(w.targetAbove)}+</div>}
+                      {w.priceMode === 'cheapest' && <div className="muted tiny-label">cheapest printing{w.cheapest ? ` ${formatUSD(w.cheapest.price)}` : ''}</div>}
                     </td>
                     <td className="num"><Trend pct={trendPct(snaps, w.card, w.finish, 7)} /></td>
                     <td><Sparkline points={priceSeries(snaps, w.card.id, w.finish).slice(-30).map((p) => p.price)} /></td>

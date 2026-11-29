@@ -225,6 +225,8 @@ export function WatchModal({ card, watchId, onClose }: { card?: Card; watchId?: 
   const [finish, setFinish] = useState<Finish>(existing?.finish ?? defaultFinish(c));
   const [qty, setQty] = useState(existing?.qty ?? 1);
   const [target, setTarget] = useState(existing?.targetPrice?.toString() ?? '');
+  const [above, setAbove] = useState(existing?.targetAbove?.toString() ?? '');
+  const [mode, setMode] = useState<'printing' | 'cheapest'>(existing?.priceMode ?? 'printing');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const toast = useToast();
   const unit = finishPrice(c, finish);
@@ -232,11 +234,16 @@ export function WatchModal({ card, watchId, onClose }: { card?: Card; watchId?: 
   const save = async () => {
     const t = parseFloat(target);
     const targetPrice = Number.isFinite(t) ? t : undefined;
+    const a = parseFloat(above);
+    const targetAbove = Number.isFinite(a) ? a : undefined;
+    const priceMode = mode === 'cheapest' ? mode : undefined;
     if (existing) {
-      const next: WatchItem = { ...existing, finish, qty, targetPrice, notes: notes || undefined };
+      // A changed target or price source starts fresh, so the next check can alert on it.
+      const reset = existing.targetPrice !== targetPrice || existing.targetAbove !== targetAbove || (existing.priceMode ?? 'printing') !== mode || existing.finish !== finish;
+      const next: WatchItem = { ...existing, finish, qty, targetPrice, targetAbove, priceMode, notes: notes || undefined, ...(reset ? { crossed: undefined, cheapest: undefined } : {}) };
       await watchT.put(next);
     } else {
-      await addWatch(c, { finish, qty, targetPrice, notes: notes || undefined });
+      await addWatch(c, { finish, qty, targetPrice, targetAbove, priceMode, notes: notes || undefined });
     }
     toast(`${c.name} is on your watchlist`, 'success');
     onClose();
@@ -264,10 +271,20 @@ export function WatchModal({ card, watchId, onClose }: { card?: Card; watchId?: 
         <label className="if-field"><span className="label">Buy at or below (each)</span>
           <input className="input" type="number" min={0} step="0.01" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="no target" />
         </label>
+        <label className="if-field"><span className="label">Alert when it rises to (each)</span>
+          <input className="input" type="number" min={0} step="0.01" value={above} onChange={(e) => setAbove(e.target.value)} placeholder="no alert" />
+        </label>
+        <div className="if-field"><span className="label">Price to watch</span>
+          <div className="status-toggle" role="radiogroup" aria-label="Price to watch">
+            <button className={`seg ${mode === 'printing' ? 'on' : ''}`} role="radio" aria-checked={mode === 'printing'} onClick={() => setMode('printing')}>This printing</button>
+            <button className={`seg ${mode === 'cheapest' ? 'on' : ''}`} role="radio" aria-checked={mode === 'cheapest'} onClick={() => setMode('cheapest')}>Cheapest printing</button>
+          </div>
+        </div>
         <label className="if-field"><span className="label">Notes</span>
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
       </div>
+      <p className="muted small">Targets alert you in 🔔 when the price crosses them (checked while the app is open). Cheapest printing compares every printing of the card in this finish.</p>
       <div className="ie-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={save}>{existing ? 'Save' : '+ Watch'}</button>

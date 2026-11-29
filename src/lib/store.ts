@@ -3,12 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { recordChanges } from './deckHistory';
 import type { ThemeChoice } from './themes';
 import type { Game } from './game';
-import type { CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
+import type { AppNotification, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
 
 // Internal name: renaming it makes existing data unreadable. Keep "deckforge".
 const DB_NAME = 'deckforge';
-const DB_VERSION = 6;
-export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'game', 'images', 'meta'] as const;
+const DB_VERSION = 7;
+export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'game', 'images', 'notifications', 'meta'] as const;
 export type StoreName = (typeof STORES)[number];
 
 type UpgradeStep = (d: IDBPDatabase) => void;
@@ -22,7 +22,7 @@ const ensureStores: UpgradeStep = (d) => {
 
 /**
  * Schema upgrade steps, keyed by the version they upgrade TO. Opening runs every step after the
- * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots); v6 added 'game' (life tracker game in progress) and 'images' (uploaded panel backgrounds). Add a step here (and bump
+ * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots); v6 added 'game' (life tracker game in progress) and 'images' (uploaded panel backgrounds); v7 added 'notifications' (watchlist alert inbox). Add a step here (and bump
  * DB_VERSION) only when the schema itself changes.
  */
 export const UPGRADES: Record<number, UpgradeStep> = {
@@ -32,6 +32,7 @@ export const UPGRADES: Record<number, UpgradeStep> = {
   4: ensureStores,
   5: ensureStores,
   6: ensureStores,
+  7: ensureStores,
 };
 
 // ---------- Connection status (upgrades across tabs) ----------
@@ -285,7 +286,10 @@ export const globalTagsT = createTable<GlobalCardTags>('cardtags', (a, b) => a.i
 /** Saved copies of decks (newest first). Kept apart from the deck so everyday deck saves stay small. */
 export const snapshotsT = createTable<DeckSnapshot>('decksnaps', (a, b) => b.createdAt - a.createdAt);
 
-export const TABLES = [decksT, collectionT, watchT, salesT, pricesT, searchesT, ownedDecksT, globalTagsT, snapshotsT];
+/** Watchlist alert inbox (newest first). */
+export const notificationsT = createTable<AppNotification>('notifications', (a, b) => b.createdAt - a.createdAt);
+
+export const TABLES = [decksT, collectionT, watchT, salesT, pricesT, searchesT, ownedDecksT, globalTagsT, snapshotsT, notificationsT];
 
 // ---------- Settings (meta store, key/value) ----------
 
@@ -310,6 +314,13 @@ export interface Settings {
   /** Life tracker: starting life and number of players for a new game. */
   lifeStartingLife?: number;
   lifePlayers?: number;
+  /** Watchlist alerts. Each is on unless set to false; `alertsAll` false turns every type off. */
+  alertsAll?: boolean;
+  alertBelow?: boolean;
+  alertAbove?: boolean;
+  alertPrinting?: boolean;
+  /** When the watchlist was last checked for alerts. */
+  lastAlertCheck?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = { buyListMode: 'sum', ignoreBasics: true, conditionAdjust: false };

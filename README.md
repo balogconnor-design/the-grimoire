@@ -209,6 +209,15 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 ### Look
 - **Settings (⚙ in the top bar, `#/settings`):** one page for Grimoire-wide settings, all kept in the one settings record in IndexedDB (`useSettings` / `setSettings` in `store.ts`). Sections: Appearance, Decks (default format for new and imported decks), Collection (condition-adjusted values, buy list options), Card data (EDHREC, Scryfall oracle tags) and Backup. Add a section in the `SECTIONS` list in `src/pages/SettingsPage.tsx`. View choices that the app simply remembers (list or grid, column widths, open panels) stay where they are.
 - **Themes (Settings → Appearance):** presets Dark (the default), Light, Midnight, Forest, Parchment and High contrast, each set by four key colors (background, panels, text, accent). Any of the four can be changed with a color picker; `src/lib/themes.ts` works out the rest of the palette and checks WCAG AA contrast (4.5:1), warning when text would be hard to read. Text over card art uses fixed `--on-art` colors that themes never change. `public/theme-boot.js` applies the saved theme before the app loads, so there is no flash of the wrong colors. Tested in `tests/themes.test.ts`.
+- **Watchlist alerts and the inbox (🔔 in the top bar):** each watched card can have a buy-at target (alert when the price drops to
+  or below it), a rise-to target, and a price source: this printing, or the cheapest printing in that finish. Three alert types,
+  price below, price above and new printing (matched by oracle id against the printings already known), each with a switch, plus
+  an "All watchlist alerts" switch, in both the Watchlist tab and Settings → Notifications (one setting each). Checks run only while
+  the app is open: on launch and hourly, at most every 12 hours (`src/lib/alerts.ts`): `/cards/collection` for prices and
+  batched `oracleid:` searches for printings. An alert fires once when its threshold is crossed and again only after the price
+  crosses back; crossings are tracked even while a type is off. Notifications (IndexedDB store `notifications`, DB version 7) are
+  kept 90 days; the inbox marks read / unread, marks all read, deletes and clears, and opens the card. Settings → Notifications has
+  **Check now** and, under Testing, buttons that simulate a crossing. Tested in `tests/alerts.test.ts` and e2e.
 - **Life tracker (Life in the top bar, `#/life`):** for one shared phone or tablet lying in the middle of the table. Setup: 2–6
   players with names, starting life 20 / 30 / 40 or any number (defaults in Settings → Life tracker), commanders from your saved
   decks or a Scryfall search (two per player for partners or a background; stored by Scryfall ID, with the card's art on the

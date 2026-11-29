@@ -1538,3 +1538,39 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-bg-option input[type='color'] { width: 44px; height: 34px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: none; }
 .life-bg-pair { display: flex; gap: 6px; }
 .life-upload { cursor: pointer; }
+
+/* Notifications: bell and inbox (components/Inbox.tsx) */
+.bell-btn { position: relative; margin-left: auto; }
+.bell-btn + .help-btn { margin-left: 0; }
+.bell-btn.on { background: var(--panel-2); }
+.bell-badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 750; line-height: 18px; text-align: center; }
+.inbox { display: flex; flex-direction: column; gap: 8px; min-width: min(520px, 86vw); }
+.inbox-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.inbox-tools > .muted { flex: 1; }
+.inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 65vh; overflow-y: auto; }
+.inbox-item { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.inbox-item.unread { border-color: var(--accent); background: var(--accent-soft); }
+.inbox-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; text-align: left; }
+.inbox-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.inbox-kind { font-size: var(--fs-tiny); font-weight: 750; }
+.inbox-kind.kind-below { color: var(--good); }
+.inbox-kind.kind-above { color: var(--gold); }
+.inbox-kind.kind-printing { color: var(--accent); }
+.inbox-item.unread b::before { content: '● '; color: var(--accent); }
+.inbox-actions { display: flex; gap: 2px; }
+.alert-toggles.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.settings-testing { margin-top: 8px; }
+.settings-testing summary { cursor: pointer; color: var(--muted); }
+
+/* Phone header: everything fits on one line, and the header can never make the page wider than the screen. */
+.topbar { overflow: hidden; }
+.topbar > * { flex-shrink: 0; }
+.topbar > .main-nav { flex-shrink: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topbar > .main-nav::-webkit-scrollbar { display: none; }
+@media (max-width: 520px) {
+  .topbar { gap: 6px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .main-nav { margin-left: 0; }
+  .nav-link { padding: 6px 7px; }
+  .nav-long { display: none; }
+  .topbar .icon-btn { min-width: 32px; padding-left: 4px; padding-right: 4px; }
+}
