@@ -568,6 +568,11 @@ export async function putImage(blob: Blob): Promise<string> {
   return id;
 }
 
+/** Every stored image, for backups. */
+export async function allImages(): Promise<StoredImage[]> {
+  return (await (await db()).getAll('images')) as StoredImage[];
+}
+
 export async function getImage(id: string): Promise<Blob | undefined> {
   const row = (await (await db()).get('images', id)) as StoredImage | undefined;
   return row ? new Blob([row.data], { type: row.type }) : undefined;

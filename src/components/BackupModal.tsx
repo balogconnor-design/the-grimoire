@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import type { CollectionItem } from '../types';
 import { Modal } from './Modal';
 import { useToast } from './Toast';
-import { downloadBackup, exportCollection, parseBackup, restoreBackup, type Backup, type BackupSummary } from '../lib/backup';
+import { backupText, downloadBackup, exportCollection, parseBackup, planMerge, restoreBackup, type Backup, type BackupSummary, type MergePlan, type RestoreMode } from '../lib/backup';
 import { collectionT, decksT, salesT, useSettings } from '../lib/store';
 import { isIOSBrowserTab, prefersShareSheet, storageProtection, type StorageProtection } from '../lib/device';
 import { exportSummary, exportTransactions, PERIODS, type Period } from '../lib/ledger';
@@ -30,6 +30,12 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
   const [error, setError] = useState('');
   const [safety, setSafety] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<RestoreMode>('merge');
+  const [plan, setPlan] = useState<MergePlan | null>(null);
+  // The backup file is prepared as soon as the window opens: on phones, saving must start straight
+  // from the tap, with nothing to wait for first.
+  const [prepared, setPrepared] = useState<string | null>(null);
+  useEffect(() => { void backupText().then(setPrepared, () => setPrepared(null)); }, []);
   const { lastBackupAt } = useSettings();
   const decks = decksT.useAll();
   const toast = useToast();
@@ -46,14 +52,16 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
     const f = e.target.files?.[0];
     if (!f) return;
     try {
-      setPending(parseBackup(await f.text()));
+      const parsed = parseBackup(await f.text());
+      setPending(parsed);
+      setPlan(await planMerge(parsed.backup));
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
   const saveBackup = async () => {
-    const result = await downloadBackup();
+    const result = await downloadBackup(prepared ?? undefined);
     if (result !== 'cancelled') toast(result === 'shared' ? 'Backup saved' : 'Backup downloaded', 'success');
   };
 
@@ -62,13 +70,14 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
     setBusy(true);
     try {
       // The safety copy is saved first (straight from the click, so the share sheet can open on phones).
-      if (safety && (await downloadBackup()) === 'cancelled') {
+      if (safety && (await downloadBackup(prepared ?? undefined)) === 'cancelled') {
         setError('The backup of your current data was cancelled, so nothing was restored.');
         return;
       }
-      await restoreBackup(pending.backup);
+      await restoreBackup(pending.backup, mode);
       const skipped = pending.summary.droppedTotal;
-      toast(skipped ? `Backup restored (${skipped} damaged record${skipped === 1 ? '' : 's'} skipped)` : 'Backup restored', 'success');
+      const done = mode === 'merge' ? 'Backup merged' : 'Backup restored';
+      toast(skipped ? `${done} (${skipped} damaged record${skipped === 1 ? '' : 's'} skipped)` : done, 'success');
       onClose();
     } catch (err) {
       setError(`Restore failed — nothing was changed. ${(err as Error).message}`);
@@ -143,7 +152,8 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
         <div className="ie-body">
           <p className="small">
             Everything is stored only in this browser. A backup file saves <b>all of it</b> — decks, collection, watchlist,
-            sales, price history, saved searches and settings — so you can restore it here or on another computer.
+            sales, price history, saved searches, notifications, settings and themes, and the life tracker game with its
+            pictures — so you can restore it here, on another computer, or in the installed app.
           </p>
           <p className="muted small">Last backup: {lastBackupAt ? new Date(lastBackupAt).toLocaleString() : 'never'}</p>
           {protection && <p className="muted small">Storage protection: {PROTECTION_TEXT[protection]}</p>}
@@ -152,14 +162,14 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
           )}
           {share && <p className="muted small">Choose <b>Save to Files</b> (or Drive, email…) in the share sheet to keep the file.</p>}
           <div className="ie-actions">
-            <button className="btn btn-primary" onClick={() => void saveBackup()}>{share ? 'Save backup…' : 'Download backup (.json)'}</button>
+            <button className="btn btn-primary" onClick={() => void saveBackup()} disabled={!prepared}>{!prepared ? 'Preparing…' : share ? 'Save backup…' : 'Download backup (.json)'}</button>
           </div>
         </div>
       )}
 
       {tab === 'restore' && (
         <div className="ie-body">
-          <p className="small">Restoring <b>replaces everything</b> currently in the app with the contents of the backup file.</p>
+          <p className="small">Choose a backup file to see what's in it, then <b>merge</b> it with what's here or <b>replace</b> everything with it.</p>
           <input type="file" accept=".json,application/json" onChange={onFile} aria-label="Choose backup file" />
           {error && <div className="alert alert-error">{error}</div>}
           {pending && (
@@ -170,12 +180,23 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
                 <li>{pending.summary.collection} collection lots ({pending.summary.copies} cards)</li>
                 <li>{pending.summary.watchlist} watchlist · {pending.summary.sales} transactions · {pending.summary.ownedDecks} purchased decks · {pending.summary.searches} saved searches · {pending.summary.globalTags} globally tagged cards · {pending.summary.deckSnapshots} deck snapshots</li>
                 <li>{pending.summary.prices} days of price history</li>
+                <li>{pending.summary.notifications} notifications · {pending.summary.game ? 'a life tracker game' : 'no life tracker game'}{pending.summary.images ? ` · ${pending.summary.images} uploaded picture${pending.summary.images === 1 ? '' : 's'}` : ''}</li>
               </ul>
+              <div className="restore-modes" role="radiogroup" aria-label="How to restore">
+                <label className="radio">
+                  <input type="radio" name="restore-mode" checked={mode === 'merge'} onChange={() => setMode('merge')} />
+                  <span><b>Merge</b> with what's here. {plan ? `Adds ${plan.added} record${plan.added === 1 ? '' : 's'} and updates ${plan.updated} with a newer copy from the backup.` : ''} Anything only on this device stays, and so do its settings.</span>
+                </label>
+                <label className="radio">
+                  <input type="radio" name="restore-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
+                  <span><b>Replace</b> everything here with the backup, settings included.</span>
+                </label>
+              </div>
               <DroppedNotice summary={pending.summary} />
               <label className="radio"><input type="checkbox" checked={safety} onChange={(e) => setSafety(e.target.checked)} /> {share ? 'Save' : 'Download'} a backup of my current data first</label>
               <div className="ie-actions">
                 <button className="btn btn-ghost" onClick={() => setPending(null)}>Cancel</button>
-                <button className="btn btn-danger" disabled={busy} onClick={restore}>Replace my data with this backup</button>
+                <button className={`btn ${mode === 'replace' ? 'btn-danger' : 'btn-primary'}`} disabled={busy} onClick={restore}>{mode === 'replace' ? 'Replace my data with this backup' : 'Merge this backup'}</button>
               </div>
             </div>
           )}

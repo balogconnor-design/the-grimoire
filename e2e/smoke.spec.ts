@@ -1045,11 +1045,26 @@ test('backup and restore move a deck into a fresh browser', async ({ browser, pa
   await p2.getByLabel('Choose backup file').setInputFiles(file);
   await expect(p2.locator('.restore-summary')).toContainText('1 decks');
   await p2.getByLabel(/a backup of my current data first/).uncheck();
+  await p2.getByRole('radio', { name: /^Replace/ }).check();
   await p2.getByRole('button', { name: 'Replace my data with this backup' }).click();
   // Wait for the restore to finish: navigating away mid-restore would abort its transaction.
   await expect(p2.getByText('Backup restored')).toBeVisible();
   await p2.goto('/');
   await expect(p2.locator('.deck-grid')).toContainText('Backed Up Deck');
+
+  // Merge (the default): a deck made here stays, and the backup's deck is not duplicated.
+  await createDeck(p2, 'Only Here');
+  await p2.goto('/#/settings');
+  await p2.getByRole('button', { name: 'Back up or restore…' }).click();
+  await p2.getByRole('button', { name: 'Restore', exact: true }).click();
+  await p2.getByLabel('Choose backup file').setInputFiles(file);
+  await expect(p2.locator('.restore-modes')).toContainText('Adds 0 records');
+  await p2.getByLabel(/a backup of my current data first/).uncheck();
+  await p2.getByRole('button', { name: 'Merge this backup' }).click();
+  await expect(p2.getByText('Backup merged')).toBeVisible();
+  await p2.goto('/');
+  await expect(p2.locator('.deck-grid')).toContainText('Only Here');
+  await expect(p2.locator('.deck-grid').getByText('Backed Up Deck')).toHaveCount(1);
   await fresh.close();
 });
 

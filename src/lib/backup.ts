@@ -1,8 +1,10 @@
 import { cleanTargetBracket } from './bracket';
-import type { Card, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, TxKind, WatchItem } from '../types';
+import type { Game } from './game';
+import type { AlertKind, AppNotification, Card, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, TxKind, WatchItem } from '../types';
 import { allocatedQty, backfillLedgerTx, clampAllocations, FINISH_LABEL, intentLabel, itemPL, itemUnitValue, printBadges } from './collection';
 import {
-  collectionT, decksT, DEFAULT_SETTINGS, getSettings, globalTagsT, ownedDecksT, pricesT, salesT, searchesT, setSettings, snapshotsT, transact, watchT, type Settings, type StoreName,
+  allImages, collectionT, decksT, DEFAULT_SETTINGS, getSettings, globalTagsT, loadSavedGame, notificationsT, ownedDecksT, pricesT, salesT, searchesT, setSettings,
+  snapshotsT, transact, watchT, type Settings, type StoreName,
 } from './store';
 import { prefersShareSheet } from './device';
 
@@ -87,7 +89,11 @@ export function exportCollection(items: CollectionItem[], format: 'text' | 'csv'
 
 // Internal key: renaming it makes old backups unreadable. Keep "deckforge".
 const BACKUP_APP = 'deckforge';
-export const BACKUP_VERSION = 1;
+/** v2 (2026-11-29) added notifications, the life tracker game in progress and uploaded images. */
+export const BACKUP_VERSION = 2;
+
+/** An uploaded image in a backup: its bytes as base64. */
+export interface BackupImage { id: string; type: string; data: string }
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -104,10 +110,32 @@ export interface Backup {
   globalTags: GlobalCardTags[];
   /** Deck snapshots. Missing from backups made before snapshots existed. */
   deckSnapshots: DeckSnapshot[];
+  /** Watchlist alert inbox. Missing before v2. */
+  notifications: AppNotification[];
+  /** Life tracker game in progress, if any. Missing before v2. */
+  game: Game | null;
+  /** Uploaded life tracker backgrounds. Missing before v2. */
+  images: BackupImage[];
   settings: Partial<Settings>;
 }
 
-export function makeBackup(): Backup {
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function fromBase64(b64: string): ArrayBuffer {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+/** Everything on this device, as one backup. */
+export async function makeBackup(): Promise<Backup> {
+  const [game, images] = await Promise.all([loadSavedGame(), allImages()]);
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -121,13 +149,24 @@ export function makeBackup(): Backup {
     ownedDecks: ownedDecksT.all(),
     globalTags: globalTagsT.all(),
     deckSnapshots: snapshotsT.all(),
+    notifications: notificationsT.all(),
+    game: game ?? null,
+    images: images.map((i) => ({ id: i.id, type: i.type, data: toBase64(i.data) })),
     settings: { ...getSettings() },
   };
 }
 
-/** Save a full backup file. The "last backup" date only moves if the file was actually saved. */
-export async function downloadBackup(): Promise<SaveResult> {
-  const result = await download(`grimoire-backup-${stamp()}.json`, JSON.stringify(makeBackup()), 'application/json');
+/** The backup file's text. Prepare it ahead of a click: saving on phones must start straight from the tap. */
+export async function backupText(): Promise<string> {
+  return JSON.stringify(await makeBackup());
+}
+
+/**
+ * Save a full backup file. Pass text from backupText() when calling from a click (so phones can open
+ * the share sheet). The "last backup" date only moves if the file was actually saved.
+ */
+export async function downloadBackup(text?: string): Promise<SaveResult> {
+  const result = await download(`grimoire-backup-${stamp()}.json`, text ?? (await backupText()), 'application/json');
   if (result !== 'cancelled') setSettings({ lastBackupAt: Date.now() });
   return result;
 }
@@ -144,6 +183,8 @@ export interface DroppedCounts {
   ownedDecks: number;
   globalTags: number;
   deckSnapshots: number;
+  notifications: number;
+  images: number;
   /** Lots whose deck allocations added up to more than the lot's quantity (trimmed, not dropped). */
   allocationsClamped: number;
 }
@@ -160,6 +201,10 @@ export interface BackupSummary {
   ownedDecks: number;
   globalTags: number;
   deckSnapshots: number;
+  notifications: number;
+  images: number;
+  /** A life tracker game in progress is included. */
+  game: boolean;
   dropped: DroppedCounts;
   /** Total records dropped (not counting clamped allocations). */
   droppedTotal: number;
@@ -167,10 +212,12 @@ export interface BackupSummary {
 
 /**
  * Upgrade raw backup data from an older backup format to the current one. Each step is keyed by
- * the version it upgrades FROM. Version 1 is current, so there are no steps yet and v1 data is
- * returned unchanged.
+ * the version it upgrades FROM.
  */
-const BACKUP_MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {};
+const BACKUP_MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
+  // v1 to v2: no notifications, game or images yet.
+  1: (raw) => ({ ...raw, notifications: [], game: null, images: [] }),
+};
 
 export function migrateBackup(raw: Record<string, unknown>, fromVersion: number): Record<string, unknown> {
   let data = raw;
@@ -187,6 +234,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TX_KINDS: TxKind[] = ['bought', 'received', 'sold', 'traded'];
+const ALERT_KINDS: AlertKind[] = ['below', 'above', 'printing'];
 
 /** A stored card snapshot needs at least id, name, set and collector number. */
 export function isValidCard(c: unknown): c is Card {
@@ -219,7 +267,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
     if (!Array.isArray(x)) throw new Error(`Backup is damaged (${name}).`);
     return x;
   };
-  const dropped: DroppedCounts = { decks: 0, deckCards: 0, collection: 0, watchlist: 0, sales: 0, prices: 0, searches: 0, ownedDecks: 0, globalTags: 0, deckSnapshots: 0, allocationsClamped: 0 };
+  const dropped: DroppedCounts = { decks: 0, deckCards: 0, collection: 0, watchlist: 0, sales: 0, prices: 0, searches: 0, ownedDecks: 0, globalTags: 0, deckSnapshots: 0, notifications: 0, images: 0, allocationsClamped: 0 };
   const keep = <T,>(list: unknown[], key: Exclude<keyof DroppedCounts, 'deckCards' | 'allocationsClamped'>, fix: (x: Record<string, unknown>) => T | null): T[] => {
     const out: T[] = [];
     for (const x of list) {
@@ -290,11 +338,19 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
     return { ...(s as unknown as DeckSnapshot), name: typeof s.name === 'string' && s.name ? s.name : 'Snapshot', entries, createdAt, updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : createdAt };
   });
 
+  const notifications = keep<AppNotification>(arr(b.notifications, 'notifications'), 'notifications', (n) =>
+    isStr(n.id) && isStr(n.cardId) && ALERT_KINDS.includes(n.kind as AlertKind) && typeof n.createdAt === 'number'
+      ? { ...(n as unknown as AppNotification), read: n.read === true, updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : n.createdAt } : null);
+  const images = keep<BackupImage>(arr(b.images, 'images'), 'images', (i) =>
+    isStr(i.id) && isStr(i.type) && typeof i.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(i.data) ? { id: i.id, type: i.type, data: i.data } : null);
+  const g = b.game;
+  const game = isObj(g) && Array.isArray(g.players) && g.players.length >= 2 && Array.isArray(g.past) && Array.isArray(g.future) ? (g as unknown as Game) : null;
+
   const backup: Backup = {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: typeof b.exportedAt === 'string' ? b.exportedAt : '',
-    decks, collection, watchlist, sales, prices, searches, ownedDecks, globalTags, deckSnapshots,
+    decks, collection, watchlist, sales, prices, searches, ownedDecks, globalTags, deckSnapshots, notifications, game, images,
     settings: isObj(b.settings) ? (b.settings as Partial<Settings>) : {},
   };
   return {
@@ -311,24 +367,89 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
       ownedDecks: ownedDecks.length,
       globalTags: globalTags.length,
       deckSnapshots: deckSnapshots.length,
+      notifications: notifications.length,
+      images: images.length,
+      game: !!game,
       dropped,
       droppedTotal: Object.values(dropped).reduce((a, n) => a + n, 0) - dropped.allocationsClamped,
     },
   };
 }
 
-/** Replace everything on this device with the backup's contents. All-or-nothing: one transaction. */
-export async function restoreBackup(b: Backup) {
-  const groups: [StoreName, { id: string; updatedAt: number }[]][] = [
+export type RestoreMode = 'replace' | 'merge';
+
+type Row = { id: string; updatedAt: number };
+
+function tableGroups(b: Backup): [StoreName, Row[]][] {
+  return [
     ['decks', b.decks], ['collection', b.collection], ['watchlist', b.watchlist], ['sales', b.sales],
     ['prices', b.prices], ['searches', b.searches], ['owneddecks', b.ownedDecks], ['cardtags', b.globalTags], ['decksnaps', b.deckSnapshots],
+    ['notifications', b.notifications],
   ];
-  await transact([...groups.map(([s]) => s), 'meta'], async (tx) => {
-    for (const [store, rows] of groups) {
-      tx.clear(store);
-      for (const r of rows) tx.put(store, r, false);
+}
+
+const imageRows = (b: Backup) => b.images.map((i) => ({ id: i.id, type: i.type, data: fromBase64(i.data), createdAt: Date.now(), updatedAt: Date.now() }));
+const gameRow = (g: Game) => ({ id: 'current', game: g, updatedAt: g.updatedAt });
+
+/** What a merge would do: rows added, and rows replaced by a newer copy (per store). */
+export interface MergePlan { added: number; updated: number; byStore: Partial<Record<StoreName, { added: number; updated: number }>> }
+
+/** A merge keeps whichever copy of a record changed last; records only on one side are kept. */
+const mergeWins = (incoming: Row, existing: Row | undefined) => !existing || (incoming.updatedAt ?? 0) > (existing.updatedAt ?? 0);
+
+export async function planMerge(b: Backup): Promise<MergePlan> {
+  const local = new Map<StoreName, Row[]>([
+    ['decks', decksT.all()], ['collection', collectionT.all()], ['watchlist', watchT.all()], ['sales', salesT.all()], ['prices', pricesT.all()],
+    ['searches', searchesT.all()], ['owneddecks', ownedDecksT.all()], ['cardtags', globalTagsT.all()], ['decksnaps', snapshotsT.all()], ['notifications', notificationsT.all()],
+  ]);
+  const plan: MergePlan = { added: 0, updated: 0, byStore: {} };
+  for (const [store, rows] of tableGroups(b)) {
+    const have = new Map((local.get(store) ?? []).map((r) => [r.id, r]));
+    const c = { added: 0, updated: 0 };
+    for (const r of rows) {
+      const e = have.get(r.id);
+      if (!e) c.added++; else if (mergeWins(r, e)) c.updated++;
     }
-    tx.putSettings({ ...DEFAULT_SETTINGS, ...b.settings, lastBackupAt: Date.now() });
+    if (c.added || c.updated) plan.byStore[store] = c;
+    plan.added += c.added;
+    plan.updated += c.updated;
+  }
+  const haveImages = new Set((await allImages()).map((i) => i.id));
+  const newImages = b.images.filter((i) => !haveImages.has(i.id)).length;
+  if (newImages) { plan.byStore.images = { added: newImages, updated: 0 }; plan.added += newImages; }
+  if (b.game && !(await loadSavedGame())) { plan.byStore.game = { added: 1, updated: 0 }; plan.added++; }
+  return plan;
+}
+
+/**
+ * Restore a backup. All-or-nothing: one transaction.
+ * - replace: everything on this device becomes the backup's contents (settings included).
+ * - merge: records only in the backup are added; a record on both sides keeps whichever copy changed
+ *   last. This device's settings and its game in progress stay; the backup's game is used only if
+ *   there's none here.
+ */
+export async function restoreBackup(b: Backup, mode: RestoreMode = 'replace') {
+  const groups = tableGroups(b);
+  await transact([...groups.map(([s]) => s), 'game', 'images', 'meta'], async (tx) => {
+    if (mode === 'replace') {
+      for (const [store, rows] of groups) {
+        tx.clear(store);
+        for (const r of rows) tx.put(store, r, false);
+      }
+      tx.clear('images');
+      for (const r of imageRows(b)) tx.put('images', r, false);
+      tx.clear('game');
+      if (b.game) tx.put('game', gameRow(b.game), false);
+      tx.putSettings({ ...DEFAULT_SETTINGS, ...b.settings, lastBackupAt: Date.now() });
+    } else {
+      for (const [store, rows] of groups) {
+        const have = new Map((await tx.getAll<Row>(store)).map((r) => [r.id, r]));
+        for (const r of rows) if (mergeWins(r, have.get(r.id))) tx.put(store, r, false);
+      }
+      const haveImages = new Set((await tx.getAll<Row>('images')).map((r) => r.id));
+      for (const r of imageRows(b)) if (!haveImages.has(r.id)) tx.put('images', r, false);
+      if (b.game && !(await tx.get('game', 'current'))) tx.put('game', gameRow(b.game), false);
+    }
     // Older backups have no ledger rows for their lots: let the backfill run (in the same transaction).
     await backfillLedgerTx(tx);
   });

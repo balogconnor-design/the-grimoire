@@ -119,7 +119,7 @@ describe('backup round trip', () => {
     setSettings({ ignoreBasics: false });
 
     const before = { decks: decksT.all().length, collection: collectionT.all().length, sales: salesT.all().length, watch: watchT.all().length };
-    const text = JSON.stringify(makeBackup());
+    const text = JSON.stringify(await makeBackup());
     const { backup, summary } = parseBackup(text);
     expect(summary.droppedTotal).toBe(0);
 
