@@ -56,4 +56,8 @@ export function newestUpdate(list: Pick<AppNotification, 'kind' | 'version'>[], 
 export function startUpdateChecks() {
   if (!isNativeApp()) return;
   void checkForUpdate().catch(() => undefined);
+  // Phones keep the app in the background for days: check again on coming back (still at most once a day).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkForUpdate().catch(() => undefined);
+  });
 }
