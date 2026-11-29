@@ -263,8 +263,13 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   back. At 21 from one commander a warning with an **Eliminate** button appears; players are never eliminated automatically.
   The tools also have **Counters** (Poison with a warning at 10, Energy, Experience, Rad, plus custom counters by name, and the
   game-wide Monarch and Initiative markers, held by one player at a time) and **Tokens** (quick-add Treasure, Clue, Food, Blood,
-  Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Each token stack can carry counters (+1/+1, −1/−1 or any name) and keywords (Flying, Haste… or any), on every token in it; **Split one off** separates a single token, and new tokens of that kind start a plain stack. Non-zero
-  counters, the token count and markers show on the panel. **Background** picks each panel's look: theme colors, a solid color, a
+  Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Each token stack can carry counters (+1/+1, −1/−1 or any name) and keywords (Flying, Haste… or any), on every token in it; **Split one off** separates a single token, and new tokens of that kind start a plain stack; **Done** (or adding a counter / keyword by name) closes a stack's extras. Poison, energy
+  and rad show as badges under the life total (Scryfall's Phyrexian `{H}` and energy `{E}` symbols, bundled in `public/symbols`, and ☢);
+  other non-zero counters, the token count and markers show in the panel's bottom bar. The tools window fits the safe area
+  (`toolsWindowStyle`), so it stays clear of the status bar in any seat direction. **Life numbers** (Settings → Life tracker, or
+  ☰ → Life numbers…; settings `lifeFont` / `lifeColor`, `src/lib/lifeStyle.ts`): six typefaces and preset or custom colors for the
+  life totals. The fonts (Cinzel, Orbitron, Bangers, Creepster, Press Start 2P; SIL OFL, see `public/fonts/LICENSES.txt`) are
+  digit-only subsets of a few KB each, precached by the service worker so they work offline. **Background** picks each panel's look: theme colors, a solid color, a
   gradient, the commander's art (the default once a commander is set) or an uploaded picture. Pictures are shrunk to 1280 px and
   saved as JPEG in the IndexedDB `images` store (as bytes, since some WebKit builds can't store a Blob), shown dimmed with fixed
   `--on-art` text; solid colors and gradients get white or near-black text by contrast. Pictures no game uses any more are

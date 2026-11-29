@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  addCounter, addToken, BUILT_IN_COUNTERS, changeCasts, changeCommanderDamage, changeCounter, changeToken, cmdKey, commanderTax,
+  addCounter, addToken, BADGE_COUNTERS, BUILT_IN_COUNTERS, changeCasts, changeCommanderDamage, changeCounter, changeToken, cmdKey, commanderTax,
   addOpponent, changeTokenCounter, isPlainToken, opponentKey, removeOpponent, splitToken, toggleTokenKeyword, TOKEN_COUNTERS, TOKEN_KEYWORDS,
   COMMON_TOKENS, COUNTER_LABELS, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON, removeCounter, removeToken, setBackground, setEliminated,
   toggleMarker, type Background, type Game, type Player,
@@ -63,9 +63,14 @@ const sourcesFor = (game: Game, target: Player): DamageSource[] => [
  */
 export function toolsWindowStyle(rotate: number): CSSProperties {
   const sideways = rotate === 90 || rotate === 270;
+  // Only the safe area (clear of the status bar, notch and navigation bar), whichever way it's turned.
+  const w = 'calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))';
+  const h = 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))';
   return {
-    width: sideways ? '100dvh' : '100dvw',
-    height: sideways ? '100dvw' : '100dvh',
+    width: sideways ? h : w,
+    height: sideways ? w : h,
+    top: 'calc(50% + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2)',
+    left: 'calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2)',
     transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
   };
 }
@@ -75,7 +80,8 @@ export function PlayerTools({ game, player: p, apply, rotate = 0 }: { game: Game
   const lethal = sourcesFor(game, p).filter((s) => (p.cmdDamage[s.key] ?? 0) >= LETHAL_COMMANDER_DAMAGE);
   const maxCmd = Math.max(0, ...Object.values(p.cmdDamage));
   const casts = p.casts.reduce((a, b) => a + b, 0);
-  const shownCounters = Object.entries(p.counters).filter(([, n]) => n > 0);
+  // Poison, energy and rad have badges by the life total; the bar lists the rest.
+  const shownCounters = Object.entries(p.counters).filter(([k, n]) => n > 0 && !(BADGE_COUNTERS as readonly string[]).includes(k));
   const tokenCount = p.tokens.reduce((n, t) => n + t.count, 0);
 
   return (
@@ -403,7 +409,7 @@ function TokenRow({ player: p, token: t, apply }: { player: Player; token: Playe
           {counterNames.map((k) => (
             <Stepper key={k} label={`${k} counters`} value={t.counters?.[k] ?? 0} onStep={(d) => apply((g) => changeTokenCounter(g, p.id, t.id, k, d))} />
           ))}
-          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); apply((g) => changeTokenCounter(g, p.id, t.id, counter, 1)); setCounter(''); }}>
+          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); apply((g) => changeTokenCounter(g, p.id, t.id, counter, 1)); setCounter(''); setOpen(false); }}>
             <input className="input input-sm" value={counter} onChange={(e) => setCounter(e.target.value)} placeholder="Other counter, e.g. Shield" aria-label="Other token counter" maxLength={24} />
             <button className="btn btn-sm" disabled={!counter.trim()}>Add counter</button>
           </form>
@@ -412,12 +418,15 @@ function TokenRow({ player: p, token: t, apply }: { player: Player; token: Playe
               <button key={k} className={`chip ${hasKw(k) ? 'chip-on' : ''}`} aria-pressed={hasKw(k)} onClick={() => apply((g) => toggleTokenKeyword(g, p.id, t.id, k))}>{k}</button>
             ))}
           </div>
-          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); if (!hasKw(keyword)) apply((g) => toggleTokenKeyword(g, p.id, t.id, keyword)); setKeyword(''); }}>
+          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); if (!hasKw(keyword)) apply((g) => toggleTokenKeyword(g, p.id, t.id, keyword)); setKeyword(''); setOpen(false); }}>
             <input className="input input-sm" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Other keyword, e.g. Prowess" aria-label="Other token keyword" maxLength={30} />
             <button className="btn btn-sm" disabled={!keyword.trim()}>Add keyword</button>
           </form>
-          {t.count > 1 && <button className="btn btn-sm" onClick={() => apply((g) => splitToken(g, p.id, t.id))}>Split one off</button>}
           {!isPlainToken(t) && <p className="life-tools-note">New tokens of this kind start a separate, plain stack.</p>}
+          <div className="life-tools-actions">
+            {t.count > 1 && <button className="btn btn-sm" onClick={() => { apply((g) => splitToken(g, p.id, t.id)); setOpen(false); }}>Split one off</button>}
+            <button className="btn btn-sm btn-primary" onClick={() => setOpen(false)}>Done</button>
+          </div>
         </div>
       )}
     </div>

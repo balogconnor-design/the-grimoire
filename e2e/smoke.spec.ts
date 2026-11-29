@@ -1238,7 +1238,8 @@ test('life tracker: counters with the poison warning, custom counters, tokens wi
   await tools.getByRole('button', { name: 'Close' }).click();
 
   await expect(ana.locator('.life-warn')).toContainText('10 poison');
-  await expect(ana.getByRole('button', { name: 'Ana: counters' })).toContainText('Poison 10 · Lore 1');
+  await expect(ana.locator('.life-badge.poison.lethal')).toHaveText('10');
+  await expect(ana.getByRole('button', { name: 'Ana: counters' })).toHaveText('Lore 1');
   await expect(ana.getByRole('button', { name: 'Ana: tokens' })).toHaveText('3 tokens');
   await expect(ana).toContainText('👑 Monarch');
 
@@ -1430,12 +1431,54 @@ test('life tracker: solo game with opponents\' commanders, and counters and keyw
   await tools.getByRole('button', { name: '+1/+1 counters plus 1' }).click();
   await tools.getByRole('button', { name: 'Flying', exact: true }).click();
   await expect(tools.locator('.life-token-more').first()).toContainText('+1/+1 · Flying');
+  // Done closes the stack's extras; adding a keyword by name closes them too.
+  await tools.getByRole('button', { name: 'Done' }).click();
+  await expect(tools.locator('.life-token-extras')).toHaveCount(0);
+  await tools.locator('.life-token-more').first().click();
+  await tools.getByLabel('Other token keyword').fill('Prowess');
+  await tools.getByRole('button', { name: 'Add keyword' }).click();
+  await expect(tools.locator('.life-token-extras')).toHaveCount(0);
+  await expect(tools.locator('.life-token-more').first()).toContainText('Flying · Prowess');
+  await tools.locator('.life-token-more').first().click();
   await tools.getByRole('button', { name: 'Split one off' }).click();
   await expect(tools.locator('.life-token')).toHaveCount(2);
   // A new Soldier starts its own plain stack.
   await tools.getByRole('button', { name: '+ Soldier' }).click();
   await expect(tools.locator('.life-token')).toHaveCount(3);
+  // Poison, energy and rad show as badges by the life total, not in the bottom bar.
+  await tools.getByRole('tab', { name: 'Counters' }).click();
+  for (let i = 0; i < 3; i++) await tools.getByRole('button', { name: 'Poison plus 1' }).click();
+  await tools.getByRole('button', { name: 'Energy plus 1' }).click();
+  await tools.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.life-badge.poison')).toHaveText('3');
+  await expect(page.locator('.life-badge.energy')).toHaveText('1');
+  await expect(page.locator('.life-badge.rad')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Me: counters' })).toHaveText('Counters');
   await page.screenshot({ path: 'test-results/life-token-extras.png' });
+  expect(errors).toEqual([]);
+});
+
+test('life tracker: life number typeface and color, from Settings and from the game menu', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, '/#/settings');
+  await page.getByRole('radio', { name: 'Arcade' }).click();
+  await page.getByRole('radio', { name: 'Red' }).click();
+  await page.goto('/#/life');
+  await page.getByRole('radio', { name: '1', exact: true }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const total = page.locator('.life-panel .life-total');
+  await expect(total).toHaveCSS('color', 'rgb(255, 107, 107)');
+  expect(await total.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Life Press Start');
+  expect(await page.evaluate(() => document.fonts.check("40px 'Life Press Start'", '40'))).toBe(true);
+  // Changed during a game: ☰ → Life numbers…
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'Life numbers…' }).click();
+  await page.getByRole('radio', { name: 'Spooky' }).click();
+  await page.getByRole('radio', { name: 'Automatic' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  expect(await total.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Life Creepster');
+  await expect(total).not.toHaveCSS('color', 'rgb(255, 107, 107)');
+  await page.screenshot({ path: 'test-results/life-numbers.png' });
   expect(errors).toEqual([]);
 });
 

@@ -316,6 +316,9 @@ export interface Settings {
   lifePlayers?: number;
   /** Life tracker: the background behind every panel that has none of its own. */
   lifeTableBackground?: Background;
+  /** Life tracker: typeface (LIFE_FONTS id) and color of the life numbers; unset = standard / the panel's text color. */
+  lifeFont?: string;
+  lifeColor?: string;
   /** Watchlist alerts. Each is on unless set to false; `alertsAll` false turns every type off. */
   alertsAll?: boolean;
   alertBelow?: boolean;

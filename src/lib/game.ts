@@ -87,6 +87,8 @@ export const GROUP_MS = 1500;
 export const HISTORY_LIMIT = 500;
 
 export const BUILT_IN_COUNTERS = ['poison', 'energy', 'experience', 'rad'] as const;
+/** Shown as symbols next to the life total (LifeTable.tsx) rather than in the bottom bar. */
+export const BADGE_COUNTERS = ['poison', 'energy', 'rad'] as const;
 export const COUNTER_LABELS: Record<string, string> = { poison: 'Poison', energy: 'Energy', experience: 'Experience', rad: 'Rad' };
 export const COMMON_TOKENS = ['Treasure', 'Clue', 'Food', 'Blood', 'Soldier', 'Zombie', 'Spirit', 'Goblin', 'Elf Warrior', 'Saproling', 'Thopter', 'Beast'];
 export const TOKEN_COUNTERS = ['+1/+1', '-1/-1'];

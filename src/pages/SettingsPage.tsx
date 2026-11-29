@@ -9,6 +9,7 @@ import { notificationPermission, requestNotificationPermission, type Permission 
 import { checkForUpdate, newestUpdate, RELEASES_PAGE } from '../lib/updates';
 import { notificationsT, setSettings, useSettings, type Settings } from '../lib/store';
 import { UpdateInstall } from '../components/UpdateInstall';
+import { LifeNumberStyle } from '../components/LifeNumberStyle';
 import { COLOR_LABELS, contrastChecks, resolveTheme, THEME_PRESETS, type ThemeColors } from '../lib/themes';
 
 /**
@@ -173,6 +174,10 @@ function LifeTracker() {
           {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? '1 (just me)' : n}</option>)}
         </select>
       </label>
+      <div className="settings-row settings-block">
+        <span><b>Life numbers</b><span className="muted small settings-help">Typeface and color of the life totals. Also in a game: ☰ → Life numbers…</span></span>
+        <LifeNumberStyle />
+      </div>
     </>
   );
 }

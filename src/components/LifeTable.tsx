@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { changeLife, redo, rematch, undo, warnings, type Background, type Game, type Player } from '../lib/game';
+import { BADGE_COUNTERS, changeLife, LETHAL_POISON, redo, rematch, undo, warnings, type Background, type Game, type Player } from '../lib/game';
 import { getImage, pruneImages, setSettings, useSettings } from '../lib/store';
 import { contrast, mix } from '../lib/themes';
 import { BackgroundPicker, panelBackground, PlayerTools } from './LifeTools';
+import { LifeNumberStyle } from './LifeNumberStyle';
+import { lifeNumberVars } from '../lib/lifeStyle';
 
 /** An object URL for an uploaded image (revoked when it's no longer shown). */
 function useImageUrl(id: string | undefined): string | undefined {
@@ -84,8 +86,9 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
 }) {
   const portrait = usePortrait();
   useWakeLock();
-  const [menu, setMenu] = useState<false | 'main' | 'table'>(false);
-  const table = useSettings().lifeTableBackground ?? { kind: 'theme' as const };
+  const [menu, setMenu] = useState<false | 'main' | 'table' | 'numbers'>(false);
+  const settings = useSettings();
+  const table = settings.lifeTableBackground ?? { kind: 'theme' as const };
   const tablePicture = useImageUrl(table.kind === 'image' ? table.imageId : undefined);
   const hasTable = table.kind !== 'theme';
   const setTable = (b: Background) => {
@@ -104,7 +107,7 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
   };
 
   return (
-    <div className="life-table" style={{ gridTemplateAreas: areas, background: table.kind === 'color' ? table.color : table.kind === 'gradient' ? `linear-gradient(135deg, ${table.from}, ${table.to})` : undefined }}>
+    <div className="life-table" style={{ ...lifeNumberVars(settings.lifeFont, settings.lifeColor), gridTemplateAreas: areas, background: table.kind === 'color' ? table.color : table.kind === 'gradient' ? `linear-gradient(135deg, ${table.from}, ${table.to})` : undefined }}>
       {tablePicture && <div className="life-table-art" style={{ backgroundImage: `url("${tablePicture}")` }} />}
       {game.players.map((p, i) => (
         <div key={p.id} className="life-seat" style={{ gridArea: seats[i].area }}>
@@ -131,10 +134,21 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
           </div>
         </div>
       )}
+      {menu === 'numbers' && (
+        <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
+          <div className="life-menu life-tools-body panel" role="dialog" aria-label="Life numbers" onClick={(e) => e.stopPropagation()}>
+            <h4>Life numbers</h4>
+            <p className="life-tools-note">Typeface and color of every player's life total, in every game.</p>
+            <LifeNumberStyle sample={game.players[0]?.life ?? 40} />
+            <button className="btn btn-ghost" onClick={() => setMenu(false)}>Done</button>
+          </div>
+        </div>
+      )}
       {menu === 'main' && (
         <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
           <div className="life-menu panel" role="dialog" aria-label="Game menu" onClick={(e) => e.stopPropagation()}>
             <button className="btn" onClick={() => setMenu('table')}>Table background…</button>
+            <button className="btn" onClick={() => setMenu('numbers')}>Life numbers…</button>
             <button className="btn" onClick={() => { setMenu(false); apply(rematch); }}>Rematch (same players)</button>
             <button className="btn" onClick={() => { setMenu(false); onNewGame(); }}>New game</button>
             <button className="btn" onClick={() => { setMenu(false); onExit(); }}>Back to The Grimoire</button>
@@ -190,6 +204,23 @@ function useRunningChange(life: number) {
   return delta;
 }
 
+/** Poison (Phyrexian symbol, green), energy and rad next to the life total, when a player has any. */
+function CounterBadges({ player: p }: { player: Player }) {
+  const n = (k: string) => p.counters[k] ?? 0;
+  const shown = BADGE_COUNTERS.filter((k) => n(k) > 0);
+  if (!shown.length) return null;
+  return (
+    <span className="life-badges">
+      {shown.map((k) => (
+        <span key={k} className={`life-badge ${k} ${k === 'poison' && n(k) >= LETHAL_POISON ? 'lethal' : ''}`} aria-label={`${n(k)} ${k}`}>
+          {k === 'rad' ? <span className="life-badge-icon" aria-hidden>☢</span> : <span className={`life-badge-icon sym-${k}`} aria-hidden />}
+          {n(k)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function PlayerPanel({ player: p, rotate, first, onLife, extras, seeThrough }: {
   player: Player; rotate: Seat['rotate']; first: boolean; onLife: (d: number) => void; extras?: ReactNode;
   /** A table background is set: a panel without its own background lets it show through, darkened. */
@@ -220,6 +251,7 @@ function PlayerPanel({ player: p, rotate, first, onLife, extras, seeThrough }: {
       <div className="life-panel-info">
         <span className="life-name truncate">{p.name}{first && <span className="life-first-badge">Goes first</span>}</span>
         <span className="life-total">{p.life}</span>
+        <CounterBadges player={p} />
         <span className={`life-delta ${delta ? 'on' : ''} ${delta < 0 ? 'down' : 'up'}`} aria-live="polite">{delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : ''}</span>
         {warn.length > 0 && <span className="life-warn">⚠ {warn.join(' · ')}</span>}
         {p.eliminated && <span className="life-warn">Eliminated</span>}
