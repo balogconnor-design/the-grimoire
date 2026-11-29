@@ -56,7 +56,11 @@ export function LifePage() {
   return <Setup game={game} onChange={update} />;
 }
 
-const imageIds = (g: Game | null) => (g?.players ?? []).flatMap((p) => (p.background?.kind === 'image' ? [p.background.imageId] : [])).sort();
+/** Uploaded pictures in use: the players' and the table background (a setting, kept across games). */
+const imageIds = (g: Game | null) => {
+  const table = getSettings().lifeTableBackground;
+  return [...(g?.players ?? []).flatMap((p) => (p.background?.kind === 'image' ? [p.background.imageId] : [])), ...(table?.kind === 'image' ? [table.imageId] : [])].sort();
+};
 
 function fresh(): Game {
   const s = getSettings();

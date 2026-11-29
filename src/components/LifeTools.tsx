@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   addCounter, addToken, BUILT_IN_COUNTERS, changeCasts, changeCommanderDamage, changeCounter, changeToken, cmdKey, commanderTax,
   COMMON_TOKENS, COUNTER_LABELS, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON, removeCounter, removeToken, setBackground, setEliminated,
@@ -47,7 +48,21 @@ const sourcesFor = (game: Game, target: Player) =>
     (p.commanders.length ? p.commanders : [{ id: '', name: `${p.name}'s commander` }]).map((c, i) => ({ player: p, index: i, name: c.name })));
 
 /** The bar along the bottom of a panel, and the tools window it opens (turned with the panel). */
-export function PlayerTools({ game, player: p, apply }: { game: Game; player: Player; apply: Apply }) {
+/**
+ * The tools window covers the whole screen (not just the panel, which is tiny on a phone), turned to
+ * face the player's seat. It's rendered into <body>: inside the turned panel, `position: fixed` would
+ * be relative to the panel.
+ */
+export function toolsWindowStyle(rotate: number): CSSProperties {
+  const sideways = rotate === 90 || rotate === 270;
+  return {
+    width: sideways ? '100dvh' : '100dvw',
+    height: sideways ? '100dvw' : '100dvh',
+    transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
+  };
+}
+
+export function PlayerTools({ game, player: p, apply, rotate = 0 }: { game: Game; player: Player; apply: Apply; rotate?: number }) {
   const [open, setOpen] = useState<ToolTab | null>(null);
   const lethal = sourcesFor(game, p).filter((s) => (p.cmdDamage[cmdKey(s.player.id, s.index)] ?? 0) >= LETHAL_COMMANDER_DAMAGE);
   const maxCmd = Math.max(0, ...Object.values(p.cmdDamage));
@@ -76,8 +91,8 @@ export function PlayerTools({ game, player: p, apply }: { game: Game; player: Pl
           <button className="btn btn-sm btn-danger" onClick={() => apply((g) => setEliminated(g, p.id, true))}>Eliminate</button>
         </div>
       )}
-      {open && (
-        <div className="life-tools" role="dialog" aria-label={`${p.name}: tools`}>
+      {open && createPortal(
+        <div className="life-tools" role="dialog" aria-label={`${p.name}: tools`} style={toolsWindowStyle(rotate)}>
           <div className="life-tools-head">
             <b className="truncate">{p.name}</b>
             <div className="life-tools-tabs" role="tablist">
@@ -93,7 +108,8 @@ export function PlayerTools({ game, player: p, apply }: { game: Game; player: Pl
             {open === 'tokens' && <TokensTab player={p} apply={apply} />}
             {open === 'look' && <BackgroundTab player={p} apply={apply} />}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
@@ -231,20 +247,37 @@ function TokensTab({ player: p, apply }: { player: Player; apply: Apply }) {
 }
 
 function BackgroundTab({ player: p, apply }: { player: Player; apply: Apply }) {
-  const bg = panelBackground(p);
-  const art = p.commanders[0]?.art;
+  return (
+    <>
+      <h4>Panel background</h4>
+      <BackgroundPicker
+        name={`bg-${p.id}`} value={panelBackground(p)} art={p.commanders[0]?.art}
+        themeLabel="Theme colors (or the table background, if one is set)"
+        onChange={(b) => apply((g) => setBackground(g, p.id, b))}
+      />
+    </>
+  );
+}
+
+/**
+ * Pick a background: theme / solid color / gradient / commander art (when `art` is given, or
+ * offered disabled when undefined but `allowArt`) / an uploaded picture. Used for each player's
+ * panel and for the whole table.
+ */
+export function BackgroundPicker({ name, value, onChange, art, allowArt = true, themeLabel = 'Theme colors' }: {
+  name: string; value: Background; onChange: (b: Background) => void; art?: string; allowArt?: boolean; themeLabel?: string;
+}) {
   const [status, setStatus] = useState('');
-  const set = (b: Background) => apply((g) => setBackground(g, p.id, b));
-  const color = bg.kind === 'color' ? bg.color : '#3a2a6a';
-  const from = bg.kind === 'gradient' ? bg.from : '#3a2a6a';
-  const to = bg.kind === 'gradient' ? bg.to : '#0e6b6b';
+  const color = value.kind === 'color' ? value.color : '#3a2a6a';
+  const from = value.kind === 'gradient' ? value.from : '#3a2a6a';
+  const to = value.kind === 'gradient' ? value.to : '#0e6b6b';
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setStatus('Preparing the image…');
     try {
       const imageId = await putImage(await compressImage(file));
-      set({ kind: 'image', imageId });
+      onChange({ kind: 'image', imageId });
       setStatus('');
     } catch {
       setStatus("That image couldn't be used. Try a JPEG or PNG photo.");
@@ -254,7 +287,7 @@ function BackgroundTab({ player: p, apply }: { player: Player; apply: Apply }) {
   const option = (kind: Background['kind'], label: string, onPick: () => void, disabled = false, extra?: ReactNode) => (
     <div className="life-bg-option">
       <label className="radio">
-        <input type="radio" name={`bg-${p.id}`} checked={bg.kind === kind} disabled={disabled} onChange={onPick} />
+        <input type="radio" name={name} checked={value.kind === kind} disabled={disabled} onChange={onPick} />
         {label}
       </label>
       {extra}
@@ -263,21 +296,20 @@ function BackgroundTab({ player: p, apply }: { player: Player; apply: Apply }) {
 
   return (
     <>
-      <h4>Panel background</h4>
-      <p className="life-tools-note">Pictures are dimmed so the life total stays easy to read.</p>
-      {option('theme', 'Theme colors', () => set({ kind: 'theme' }))}
-      {option('color', 'Solid color', () => set({ kind: 'color', color }), false,
-        <input type="color" value={color} aria-label="Background color" onChange={(e) => set({ kind: 'color', color: e.target.value })} />)}
-      {option('gradient', 'Gradient', () => set({ kind: 'gradient', from, to }), false, (
+      <p className="life-tools-note">Pictures are dimmed so the life totals stay easy to read.</p>
+      {option('theme', themeLabel, () => onChange({ kind: 'theme' }))}
+      {option('color', 'Solid color', () => onChange({ kind: 'color', color }), false,
+        <input type="color" value={color} aria-label="Background color" onChange={(e) => onChange({ kind: 'color', color: e.target.value })} />)}
+      {option('gradient', 'Gradient', () => onChange({ kind: 'gradient', from, to }), false, (
         <span className="life-bg-pair">
-          <input type="color" value={from} aria-label="Gradient start color" onChange={(e) => set({ kind: 'gradient', from: e.target.value, to })} />
-          <input type="color" value={to} aria-label="Gradient end color" onChange={(e) => set({ kind: 'gradient', from, to: e.target.value })} />
+          <input type="color" value={from} aria-label="Gradient start color" onChange={(e) => onChange({ kind: 'gradient', from: e.target.value, to })} />
+          <input type="color" value={to} aria-label="Gradient end color" onChange={(e) => onChange({ kind: 'gradient', from, to: e.target.value })} />
         </span>
       ))}
-      {option('art', art ? "Commander's art" : "Commander's art (pick a commander first)", () => set({ kind: 'art' }), !art)}
-      {option('image', 'Your own picture', () => undefined, bg.kind !== 'image', (
-        <label className="btn btn-sm life-upload">
-          {bg.kind === 'image' ? 'Choose another…' : 'Upload a picture…'}
+      {allowArt && option('art', art ? "Commander's art" : "Commander's art (pick a commander first)", () => onChange({ kind: 'art' }), !art)}
+      {option('image', 'Your own picture', () => undefined, value.kind !== 'image', (
+        <label className="btn life-upload">
+          {value.kind === 'image' ? 'Choose another…' : 'Upload a picture…'}
           <input type="file" accept="image/*" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} aria-label="Upload a background picture" />
         </label>
       ))}

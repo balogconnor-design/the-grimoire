@@ -261,7 +261,7 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   gradient, the commander's art (the default once a commander is set) or an uploaded picture. Pictures are shrunk to 1280 px and
   saved as JPEG in the IndexedDB `images` store (as bytes, since some WebKit builds can't store a Blob), shown dimmed with fixed
   `--on-art` text; solid colors and gradients get white or near-black text by contrast. Pictures no game uses any more are
-  deleted. Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
+  deleted. A **table background** (☰ → Table background…, stored in settings as `lifeTableBackground` so it carries over between games) shows behind the panels; panels without their own background turn see-through. The tools open as a full-screen window turned to face the player (rendered into `<body>`, since `position: fixed` inside the turned panel would be relative to it). Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
   `tests/game.test.ts`); screens in `src/pages/LifePage.tsx` and `src/components/LifeTable.tsx`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.
