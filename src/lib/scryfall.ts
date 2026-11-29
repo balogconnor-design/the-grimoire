@@ -18,6 +18,32 @@ function throttled<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Longest Retry-After we wait out; a longer one fails straight away instead of freezing every request. */
+const MAX_RETRY_WAIT_MS = 30_000;
+
+/** How long a 429's Retry-After asks us to wait (seconds or an HTTP date), or 1 second when it's missing. */
+export function retryAfterMs(header: string | null, now = Date.now()): number {
+  if (!header) return 1000;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? 1000 : Math.max(0, date - now);
+}
+
+/**
+ * fetch, retried once if Scryfall answers 429 (too many requests), after the wait it asks for. Runs
+ * inside the throttle queue, so every other request waits too instead of piling on more 429s.
+ */
+async function scryfallFetch(url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status !== 429) return res;
+  const wait = retryAfterMs(res.headers.get('Retry-After'));
+  if (wait > MAX_RETRY_WAIT_MS) return res;
+  await new Promise((r) => setTimeout(r, wait));
+  lastRequest = Date.now();
+  return fetch(url, init);
+}
+
 export class ScryfallError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -28,7 +54,7 @@ export class ScryfallError extends Error {
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return throttled(async () => {
-    const res = await fetch(url.startsWith('http') ? url : API + url, {
+    const res = await scryfallFetch(url.startsWith('http') ? url : API + url, {
       ...init,
       headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
     });
@@ -47,7 +73,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export async function searchNamesPage(q: string, page: number): Promise<string[] | null> {
   return throttled(async () => {
     const params = new URLSearchParams({ q, format: 'csv', unique: 'cards', page: String(page) });
-    const res = await fetch(`${API}/cards/search?${params}`, { headers: { Accept: 'text/csv' } });
+    const res = await scryfallFetch(`${API}/cards/search?${params}`, { headers: { Accept: 'text/csv' } });
     if (res.status === 404 || res.status === 422) return null; // no results / past the end
     if (!res.ok) throw new ScryfallError(`Scryfall request failed (${res.status})`, res.status);
     return csvColumn(await res.text(), 'name');
