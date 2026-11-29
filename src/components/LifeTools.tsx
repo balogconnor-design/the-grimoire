@@ -46,10 +46,10 @@ export function PlayerTools({ game, player: p, apply }: { game: Game; player: Pl
           ⚔ {maxCmd > 0 ? maxCmd : ''}{casts > 0 ? ` · Tax ${p.casts.map(commanderTax).join('/')}` : ''}
         </button>
         <button className="life-chip" onClick={() => setOpen('counters')} aria-label={`${p.name}: counters`}>
-          {shownCounters.length ? shownCounters.map(([k, n]) => `${counterLabel(k)} ${n}`).join(' · ') : '＋ Counters'}
+          {shownCounters.length ? shownCounters.map(([k, n]) => `${counterLabel(k)} ${n}`).join(' · ') : 'Counters'}
         </button>
         <button className="life-chip" onClick={() => setOpen('tokens')} aria-label={`${p.name}: tokens`}>
-          {tokenCount ? `${tokenCount} token${tokenCount === 1 ? '' : 's'}` : '＋ Tokens'}
+          {tokenCount ? `${tokenCount} token${tokenCount === 1 ? '' : 's'}` : 'Tokens'}
         </button>
         {game.monarch === p.id && <span className="life-chip on" role="note">👑 Monarch</span>}
         {game.initiative === p.id && <span className="life-chip on" role="note">🗺 Initiative</span>}

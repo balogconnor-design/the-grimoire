@@ -1498,8 +1498,8 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-menu p { margin: 4px 0; }
 
 /* Life tracker: panel tools (components/LifeTools.tsx). Inside the panel, so they turn with it. */
-.life-bar { position: absolute; z-index: 3; left: 50%; bottom: 3cqh; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 80%; }
-.life-chip { min-height: 34px; min-width: 44px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(10, 10, 10, 0.7); color: #fff; font-size: 0.95rem; font-weight: 650; white-space: nowrap; }
+.life-bar { position: absolute; z-index: 3; left: 50%; bottom: 3cqh; transform: translateX(-50%); display: flex; gap: 4px; flex-wrap: nowrap; justify-content: center; max-width: 96%; overflow: hidden; } /* one row, so it never covers the tap areas */
+.life-chip { flex: 0 1 auto; min-width: 0; min-height: 34px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(10, 10, 10, 0.7); color: #fff; font-size: 0.85rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .life-chip.on { border-color: var(--on-art-gold); color: var(--on-art-gold); }
 .life-lethal { position: absolute; z-index: 4; left: 4%; right: 4%; bottom: calc(3cqh + 44px); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(150, 20, 30, 0.92); color: #fff; font-weight: 650; font-size: 0.9rem; }
 .life-tools { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--panel); color: var(--text); border-radius: 12px; }
