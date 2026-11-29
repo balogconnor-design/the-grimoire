@@ -321,6 +321,8 @@ export interface Settings {
   alertBelow?: boolean;
   alertAbove?: boolean;
   alertPrinting?: boolean;
+  /** Opt-in: also show new watchlist alerts as phone / browser notifications (off unless true). */
+  systemNotifications?: boolean;
   /** When the watchlist was last checked for alerts. */
   lastAlertCheck?: number;
   /** Android app: check GitHub Releases for a newer version (on unless false). */

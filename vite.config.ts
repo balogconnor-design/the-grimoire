@@ -131,6 +131,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,ico}'], // the plugin adds manifest.webmanifest itself
+        importScripts: ['sw-notify.js'], // taps on watchlist-alert notifications (src/lib/systemNotify.ts)
         // 404.html: Cloudflare's not-found page, never needed offline. tesseract/: the scanner's ~7 MB
         // OCR engine, and pdfjs/ + the pdfjs chunk: the ~2 MB PDF reader. Both are fetched only when
         // someone scans (then cached by the rules below).
