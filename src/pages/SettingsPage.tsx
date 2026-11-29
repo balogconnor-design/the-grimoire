@@ -14,6 +14,7 @@ const SECTIONS: { id: string; title: string; Body: () => ReactNode }[] = [
   { id: 'appearance', title: 'Appearance', Body: Appearance },
   { id: 'decks', title: 'Decks', Body: Decks },
   { id: 'collection', title: 'Collection', Body: Collection },
+  { id: 'life', title: 'Life tracker', Body: LifeTracker },
   { id: 'data-sources', title: 'Card data', Body: DataSources },
   { id: 'backup', title: 'Backup', Body: Backup },
 ];
@@ -139,6 +140,31 @@ function Collection() {
         </div>
       </div>
       <Toggle checked={settings.ignoreBasics} onChange={(on) => set({ ignoreBasics: on })} label="Leave basic lands off the buy list" />
+    </>
+  );
+}
+
+// ---------- Life tracker ----------
+
+function LifeTracker() {
+  const settings = useSettings();
+  const life = settings.lifeStartingLife ?? 40;
+  const players = settings.lifePlayers ?? 4;
+  return (
+    <>
+      <label className="settings-row">
+        <span><b>Starting life</b><span className="muted small settings-help">For a new game. 20, 30 and 40 are also one tap away when setting up a game.</span></span>
+        <input
+          className="input input-sm life-custom" type="number" min={1} max={999} defaultValue={life} aria-label="Starting life"
+          onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 999) setSettings({ lifeStartingLife: n }); }}
+        />
+      </label>
+      <label className="settings-row">
+        <span><b>Players</b><span className="muted small settings-help">How many players a new game starts with.</span></span>
+        <select className="input input-sm" value={players} onChange={(e) => setSettings({ lifePlayers: Number(e.target.value) })} aria-label="Players">
+          {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
     </>
   );
 }

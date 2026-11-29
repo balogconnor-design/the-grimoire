@@ -2,12 +2,13 @@ import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { useSyncExternalStore } from 'react';
 import { recordChanges } from './deckHistory';
 import type { ThemeChoice } from './themes';
+import type { Game } from './game';
 import type { CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
 
 // Internal name: renaming it makes existing data unreadable. Keep "deckforge".
 const DB_NAME = 'deckforge';
-const DB_VERSION = 5;
-export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'meta'] as const;
+const DB_VERSION = 6;
+export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'game', 'images', 'meta'] as const;
 export type StoreName = (typeof STORES)[number];
 
 type UpgradeStep = (d: IDBPDatabase) => void;
@@ -21,7 +22,7 @@ const ensureStores: UpgradeStep = (d) => {
 
 /**
  * Schema upgrade steps, keyed by the version they upgrade TO. Opening runs every step after the
- * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots). Add a step here (and bump
+ * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots); v6 added 'game' (life tracker game in progress) and 'images' (uploaded panel backgrounds). Add a step here (and bump
  * DB_VERSION) only when the schema itself changes.
  */
 export const UPGRADES: Record<number, UpgradeStep> = {
@@ -30,6 +31,7 @@ export const UPGRADES: Record<number, UpgradeStep> = {
   3: ensureStores,
   4: ensureStores,
   5: ensureStores,
+  6: ensureStores,
 };
 
 // ---------- Connection status (upgrades across tabs) ----------
@@ -305,6 +307,9 @@ export interface Settings {
   theme?: ThemeChoice;
   /** Format picked first when creating or importing a deck. */
   defaultFormat?: string;
+  /** Life tracker: starting life and number of players for a new game. */
+  lifeStartingLife?: number;
+  lifePlayers?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = { buyListMode: 'sum', ignoreBasics: true, conditionAdjust: false };
@@ -497,4 +502,45 @@ export async function deleteDeck(id: string) {
       tx.put('collection', { ...i, allocations });
     }
   });
+}
+
+// ---------- Life tracker (game in progress, uploaded images) ----------
+
+const GAME_ID = 'current';
+let gameWrites: Promise<unknown> = Promise.resolve();
+
+/** The saved game in progress, if any. */
+export async function loadSavedGame(): Promise<Game | undefined> {
+  const row = (await (await db()).get('game', GAME_ID)) as { game?: Game } | undefined;
+  return row?.game;
+}
+
+/** Save the game (null deletes it). Writes run in order, so the last change always wins. */
+export function saveGame(game: Game | null): Promise<void> {
+  const run = gameWrites.then(async () => {
+    const d = await db();
+    if (game) await d.put('game', { id: GAME_ID, game, updatedAt: game.updatedAt });
+    else await d.delete('game', GAME_ID);
+  });
+  gameWrites = run.catch(() => undefined);
+  return run;
+}
+
+export interface StoredImage { id: string; blob: Blob; createdAt: number; updatedAt: number }
+
+export async function putImage(blob: Blob): Promise<string> {
+  const id = 'img-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const now = Date.now();
+  await (await db()).put('images', { id, blob, createdAt: now, updatedAt: now } satisfies StoredImage);
+  return id;
+}
+
+export async function getImage(id: string): Promise<Blob | undefined> {
+  return ((await (await db()).get('images', id)) as StoredImage | undefined)?.blob;
+}
+
+/** Delete stored images no longer used by the saved game. */
+export async function pruneImages(keep: Set<string>) {
+  const d = await db();
+  for (const key of (await d.getAllKeys('images')) as string[]) if (!keep.has(key)) await d.delete('images', key);
 }

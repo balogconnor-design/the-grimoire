@@ -1438,3 +1438,62 @@ button.alert-row:hover { background: var(--panel-2); }
 .contrast-report p { margin: 0; }
 .contrast-report.warn { background: var(--bad-soft); border: 1px solid var(--bad); }
 .contrast-report ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* Life tracker: setup (pages/LifePage.tsx) */
+.life-page { max-width: 820px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.life-page h1 { margin: 4px 0 0; font-size: var(--fs-title); }
+.life-choose-actions, .life-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.life-setup-actions { justify-content: flex-end; position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
+.life-setup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.life-setup-section { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.life-setup-section h2 { margin: 4px 0 0; font-size: var(--fs-sub); }
+.life-start-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.life-custom { width: 90px; }
+.life-setup-players { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.life-setup-player { position: relative; padding: 12px; transition: box-shadow 0.08s; }
+.life-setup-player.first { box-shadow: 0 0 0 3px var(--accent); }
+.life-player-setup { display: flex; flex-direction: column; gap: 8px; }
+.life-cmd-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.life-cmd-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px 2px 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); font-size: var(--fs-small); }
+.life-cmd-chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.life-picker { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-2); }
+.life-picker-row { display: flex; flex-direction: column; gap: 4px; }
+.life-picker-search { display: flex; gap: 6px; }
+.life-picker-search input { flex: 1; min-width: 0; }
+.life-picker-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.life-picker-result { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; text-align: left; }
+.life-picker-result:hover, .life-picker-result:focus-visible { border-color: var(--accent); background: var(--panel); }
+.life-picker-result img { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; }
+.life-first-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent-strong); color: var(--on-accent, #fff); font-size: var(--fs-tiny); font-weight: 750; vertical-align: middle; }
+.life-setup-player > .life-first-badge { position: absolute; top: -10px; right: 10px; margin: 0; }
+
+/* Life tracker: the table (components/LifeTable.tsx). Covers the whole screen, header included. */
+.life-table { position: fixed; inset: 0; z-index: 60; display: grid; gap: 4px; padding: 4px; background: #000; grid-auto-rows: 1fr; grid-auto-columns: 1fr; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.life-seat { position: relative; container-type: size; overflow: hidden; border-radius: 12px; }
+.life-panel { position: absolute; top: 50%; left: 50%; container-type: size; display: grid; overflow: hidden; border-radius: 12px; background: var(--panel); color: var(--text); }
+.life-panel-art { position: absolute; inset: 0; background: center 30% / cover no-repeat; }
+.life-panel-art::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
+.life-panel:has(.life-panel-art) { color: var(--on-art); }
+.life-panel.first { box-shadow: inset 0 0 0 4px var(--accent); animation: life-first 1.2s ease-in-out 3; }
+@keyframes life-first { 50% { box-shadow: inset 0 0 0 10px var(--accent); } }
+.life-panel.warn { box-shadow: inset 0 0 0 4px var(--bad); }
+.life-panel.out { filter: grayscale(1) brightness(0.6); }
+.life-tap { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 1; border: 0; background: transparent; color: inherit; font-size: min(14cqh, 9cqw); font-weight: 300; opacity: 0.55; display: flex; align-items: center; touch-action: manipulation; }
+.life-tap:active { background: rgba(255, 255, 255, 0.08); }
+.life-tap.minus { left: 0; justify-content: flex-start; padding-left: 6cqw; }
+.life-tap.plus { right: 0; justify-content: flex-end; padding-right: 6cqw; }
+.life-panel-info { position: relative; z-index: 2; pointer-events: none; place-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.5cqh; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); max-width: 70%; }
+.life-name { font-size: min(9cqh, 6cqw); font-weight: 650; max-width: 100%; }
+.life-total { font-size: min(42cqh, 30cqw); font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+.life-delta { min-height: 1.2em; font-size: min(10cqh, 7cqw); font-weight: 700; opacity: 0; transition: opacity 0.2s; }
+.life-delta.on { opacity: 1; }
+.life-delta.down { color: #ff8a93; }
+.life-delta.up { color: #7be0ad; }
+.life-warn { font-size: min(7cqh, 4.5cqw); font-weight: 700; color: #ffd166; }
+.life-extras { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 6px; padding: 4px; }
+.life-center { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 6px; }
+.life-center-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(10, 10, 10, 0.85); color: #fff; font-size: 1.2rem; display: grid; place-items: center; padding: 0; }
+.life-center-btn.main { width: 52px; height: 52px; }
+.life-menu-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; padding: 16px; }
+.life-menu { width: min(340px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.life-menu p { margin: 4px 0; }

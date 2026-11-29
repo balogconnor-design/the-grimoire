@@ -209,6 +209,15 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 ### Look
 - **Settings (⚙ in the top bar, `#/settings`):** one page for Grimoire-wide settings, all kept in the one settings record in IndexedDB (`useSettings` / `setSettings` in `store.ts`). Sections: Appearance, Decks (default format for new and imported decks), Collection (condition-adjusted values, buy list options), Card data (EDHREC, Scryfall oracle tags) and Backup. Add a section in the `SECTIONS` list in `src/pages/SettingsPage.tsx`. View choices that the app simply remembers (list or grid, column widths, open panels) stay where they are.
 - **Themes (Settings → Appearance):** presets Dark (the default), Light, Midnight, Forest, Parchment and High contrast, each set by four key colors (background, panels, text, accent). Any of the four can be changed with a color picker; `src/lib/themes.ts` works out the rest of the palette and checks WCAG AA contrast (4.5:1), warning when text would be hard to read. Text over card art uses fixed `--on-art` colors that themes never change. `public/theme-boot.js` applies the saved theme before the app loads, so there is no flash of the wrong colors. Tested in `tests/themes.test.ts`.
+- **Life tracker (Life in the top bar, `#/life`):** for one shared phone or tablet lying in the middle of the table. Setup: 2–6
+  players with names, starting life 20 / 30 / 40 or any number (defaults in Settings → Life tracker), commanders from your saved
+  decks or a Scryfall search (two per player for partners or a background; stored by Scryfall ID, with the card's art on the
+  panel), and **Who goes first?** to pick a random player. In a game, the whole screen is the table: each panel turns to face its
+  seat, the left half of a panel is −1 and the right half +1, holding changes by 10, and the change since the last pause (e.g.
+  "−7") shows briefly. Undo and redo cover every action, with quick taps on the same control as one step. The game is saved on
+  every change (IndexedDB store `game`), so a refresh or a sleeping phone offers **Resume game**. The screen stays on during a
+  game (Screen Wake Lock, where the browser has it). Game logic is pure functions in `src/lib/game.ts` (tested in
+  `tests/game.test.ts`); screens in `src/pages/LifePage.tsx` and `src/components/LifeTable.tsx`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.
 
