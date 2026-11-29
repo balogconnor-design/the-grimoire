@@ -176,7 +176,9 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 - **Buy list:** the cards your decks still need, with a cheapest-printing finder, plus your watchlist and "buy more" cards.
 - **Trade binder:** cards you've marked for sale or trade, with target prices and a downloadable list.
 - **Watchlist:** cards you want, with target-price alerts.
-- **Prices:** refresh prices from Scryfall; each refresh saves a daily snapshot used for trends and history.
+- **Prices:** refresh prices from Scryfall; each refresh saves a daily snapshot used for trends and history. To keep storage
+  small, snapshots older than 90 days are merged into one per week (Monday to Sunday, dated on the week's last snapshot, keeping
+  every card seen that week). `trimPriceHistory` in `collection.ts` runs after each refresh; tested in `tests/price-trim.test.ts`.
 
 ### Transactions and earnings
 - **Ledger:** every purchase, sale and card-for-card trade, filterable (including a **Trades** filter) and exportable to CSV. The export follows the active filter.
