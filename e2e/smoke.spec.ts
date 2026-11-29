@@ -1139,7 +1139,17 @@ test('life tracker: set up, tap and hold, undo and redo, resume after a reload',
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(ana.locator('.life-total')).toHaveText('36');
 
-  // Saved on every change: a reload offers to resume.
+  // Saved on every change: a reload offers to resume. (Wait for the write to land: a reload within
+  // milliseconds of a tap can beat it.)
+  await expect.poll(() => page.evaluate(() => new Promise<number | undefined>((resolve) => {
+    const req = indexedDB.open('deckforge');
+    req.onsuccess = () => {
+      const get = req.result.transaction('game').objectStore('game').get('current');
+      get.onsuccess = () => { resolve(get.result?.game?.players?.find((p: { name: string }) => p.name === 'Ana')?.life); req.result.close(); };
+      get.onerror = () => resolve(undefined);
+    };
+    req.onerror = () => resolve(undefined);
+  }))).toBe(36);
   await page.reload();
   await page.getByRole('button', { name: 'Resume game' }).click();
   await expect(page.locator('.life-panel', { hasText: 'Ana' }).locator('.life-total')).toHaveText('36');
