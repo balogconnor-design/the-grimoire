@@ -2,7 +2,7 @@ import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { useSyncExternalStore } from 'react';
 import { recordChanges } from './deckHistory';
 import type { ThemeChoice } from './themes';
-import type { Game } from './game';
+import type { Background, Game } from './game';
 import type { AppNotification, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
 
 // Internal name: renaming it makes existing data unreadable. Keep "deckforge".
@@ -314,6 +314,8 @@ export interface Settings {
   /** Life tracker: starting life and number of players for a new game. */
   lifeStartingLife?: number;
   lifePlayers?: number;
+  /** Life tracker: the background behind every panel that has none of its own. */
+  lifeTableBackground?: Background;
   /** Watchlist alerts. Each is on unless set to false; `alertsAll` false turns every type off. */
   alertsAll?: boolean;
   alertBelow?: boolean;

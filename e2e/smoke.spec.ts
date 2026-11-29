@@ -1282,6 +1282,22 @@ test('life tracker: panel backgrounds, including an uploaded picture that surviv
   await page.reload();
   await page.getByRole('button', { name: 'Resume game' }).click();
   await expect(page.locator('.life-panel', { hasText: 'Ana' }).locator('.life-panel-art')).toHaveAttribute('style', /blob:/);
+
+  // A table background for the whole tracker: Bo's panel (no background of its own) lets it show through.
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'Table background…' }).click();
+  const tableDialog = page.getByRole('dialog', { name: 'Table background' });
+  await tableDialog.getByLabel('Gradient', { exact: true }).check();
+  await expect(page.locator('.life-table')).toHaveAttribute('style', /linear-gradient/);
+  await tableDialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('.life-panel', { hasText: 'Bo' })).toHaveClass(/on-picture/);
+
+  // The tools open full screen, facing the player.
+  await page.getByRole('button', { name: 'Bo: counters' }).click();
+  const box = await page.getByRole('dialog', { name: 'Bo: tools' }).boundingBox();
+  const vp = page.viewportSize()!;
+  expect(box!.width * box!.height).toBeGreaterThan(vp.width * vp.height * 0.9);
+  await page.screenshot({ path: 'test-results/life-tools-full.png' });
   expect(errors).toEqual([]);
 });
 

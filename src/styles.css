@@ -1577,3 +1577,31 @@ button.alert-row:hover { background: var(--panel-2); }
 .restore-modes { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .restore-modes .radio { align-items: flex-start; gap: 8px; }
 .restore-modes .radio input { margin-top: 4px; }
+
+/* Life tracker tools as a full-screen window turned toward the player (LifeTools.tsx), big enough for a phone. */
+.life-tools { position: fixed; inset: auto; top: 50%; left: 50%; z-index: 80; border-radius: 0; font-size: 1.05rem; }
+.life-tools-head { padding: 12px 16px; gap: 12px; }
+.life-tools-head b { font-size: 1.2rem; max-width: 28%; }
+.life-tools-tabs .seg { padding: 10px 16px; font-size: 1rem; min-height: 44px; }
+.life-tools-close { width: 48px; height: 48px; font-size: 1.6rem; }
+.life-tools-body { width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 20px 28px; gap: 10px; }
+.life-tools-body h4 { font-size: 1.15rem; margin-top: 12px; }
+.life-tools-note { font-size: 0.95rem; }
+.life-stepper { grid-template-columns: 1fr 56px minmax(68px, auto) 56px; gap: 8px; }
+.life-stepper-label { font-size: 1.05rem; }
+.life-step-btn { height: 52px; font-size: 1.6rem; }
+.life-step-value { font-size: 1.5rem; }
+.life-tools .btn, .life-tools .btn-sm { min-height: 46px; padding: 8px 16px; font-size: 1rem; }
+.life-tools .input-sm, .life-tools .input { min-height: 46px; font-size: 1rem; }
+.life-quick-tokens { gap: 8px; }
+.life-quick-tokens .chip { min-height: 46px; padding: 6px 14px; font-size: 1rem; }
+.life-token-art { width: 64px; height: 46px; }
+.life-bg-option { min-height: 56px; font-size: 1.05rem; }
+.life-bg-option .radio input { width: 22px; height: 22px; }
+.life-bg-option input[type='color'] { width: 56px; height: 44px; }
+
+/* Table background behind the panels (a setting, kept across games). */
+.life-table-art { position: absolute; inset: 0; background: center / cover no-repeat; }
+.life-table-art::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.2); }
+.life-seat { z-index: 1; }
+.life-menu { max-height: 90dvh; overflow-y: auto; }

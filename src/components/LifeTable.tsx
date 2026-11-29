@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { changeLife, redo, rematch, undo, warnings, type Game, type Player } from '../lib/game';
-import { getImage } from '../lib/store';
+import { changeLife, redo, rematch, undo, warnings, type Background, type Game, type Player } from '../lib/game';
+import { getImage, pruneImages, setSettings, useSettings } from '../lib/store';
 import { contrast, mix } from '../lib/themes';
-import { panelBackground, PlayerTools } from './LifeTools';
+import { BackgroundPicker, panelBackground, PlayerTools } from './LifeTools';
 
 /** An object URL for an uploaded image (revoked when it's no longer shown). */
 function useImageUrl(id: string | undefined): string | undefined {
@@ -83,7 +83,16 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
 }) {
   const portrait = usePortrait();
   useWakeLock();
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<false | 'main' | 'table'>(false);
+  const table = useSettings().lifeTableBackground ?? { kind: 'theme' as const };
+  const tablePicture = useImageUrl(table.kind === 'image' ? table.imageId : undefined);
+  const hasTable = table.kind !== 'theme';
+  const setTable = (b: Background) => {
+    setSettings({ lifeTableBackground: b });
+    // A replaced table picture is deleted (keeping the players' pictures).
+    const keep = new Set([...game.players.flatMap((p) => (p.background?.kind === 'image' ? [p.background.imageId] : [])), ...(b.kind === 'image' ? [b.imageId] : [])]);
+    void pruneImages(keep).catch(() => undefined);
+  };
   const { areas, seats } = seatLayout(game.players.length, portrait);
   // Latest game for handlers that fire later (hold-to-repeat timers).
   const ref = useRef(game);
@@ -94,24 +103,36 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
   };
 
   return (
-    <div className="life-table" style={{ gridTemplateAreas: areas }}>
+    <div className="life-table" style={{ gridTemplateAreas: areas, background: table.kind === 'color' ? table.color : table.kind === 'gradient' ? `linear-gradient(135deg, ${table.from}, ${table.to})` : undefined }}>
+      {tablePicture && <div className="life-table-art" style={{ backgroundImage: `url("${tablePicture}")` }} />}
       {game.players.map((p, i) => (
         <div key={p.id} className="life-seat" style={{ gridArea: seats[i].area }}>
           <PlayerPanel
             player={p} rotate={seats[i].rotate} first={game.firstPlayer === p.id && game.past.length === 0}
-            onLife={(d) => apply((g) => changeLife(g, p.id, d))}
-            extras={<PlayerTools game={game} player={p} apply={apply} />}
+            onLife={(d) => apply((g) => changeLife(g, p.id, d))} seeThrough={hasTable}
+            extras={<PlayerTools game={game} player={p} apply={apply} rotate={seats[i].rotate} />}
           />
         </div>
       ))}
       <div className="life-center">
         <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo">↶</button>
-        <button className="life-center-btn main" onClick={() => setMenu(true)} aria-label="Game menu">☰</button>
+        <button className="life-center-btn main" onClick={() => setMenu('main')} aria-label="Game menu">☰</button>
         <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo">↷</button>
       </div>
-      {menu && (
+      {menu === 'table' && (
+        <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
+          <div className="life-menu life-tools-body panel" role="dialog" aria-label="Table background" onClick={(e) => e.stopPropagation()}>
+            <h4>Table background</h4>
+            <p className="life-tools-note">Shows behind every panel that doesn't have its own background, in every game.</p>
+            <BackgroundPicker name="table-bg" value={table} onChange={setTable} allowArt={false} themeLabel="None (theme colors)" />
+            <button className="btn btn-ghost" onClick={() => setMenu(false)}>Done</button>
+          </div>
+        </div>
+      )}
+      {menu === 'main' && (
         <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
           <div className="life-menu panel" role="dialog" aria-label="Game menu" onClick={(e) => e.stopPropagation()}>
+            <button className="btn" onClick={() => setMenu('table')}>Table background…</button>
             <button className="btn" onClick={() => { setMenu(false); apply(rematch); }}>Rematch (same players)</button>
             <button className="btn" onClick={() => { setMenu(false); onNewGame(); }}>New game</button>
             <button className="btn" onClick={() => { setMenu(false); onExit(); }}>Back to The Grimoire</button>
@@ -167,8 +188,10 @@ function useRunningChange(life: number) {
   return delta;
 }
 
-function PlayerPanel({ player: p, rotate, first, onLife, extras }: {
+function PlayerPanel({ player: p, rotate, first, onLife, extras, seeThrough }: {
   player: Player; rotate: Seat['rotate']; first: boolean; onLife: (d: number) => void; extras?: ReactNode;
+  /** A table background is set: a panel without its own background lets it show through, darkened. */
+  seeThrough?: boolean;
 }) {
   const hold = useHold(onLife);
   const delta = useRunningChange(p.life);
@@ -179,12 +202,13 @@ function PlayerPanel({ player: p, rotate, first, onLife, extras }: {
   const sideways = rotate === 90 || rotate === 270;
   // Solid colors and gradients get white or near-black text, whichever reads better.
   const base = bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? mix(bg.from, bg.to, 0.5) : null;
-  const tone = picture ? 'on-picture' : base ? (contrast('#ffffff', base) >= contrast('#111111', base) ? 'on-dark' : 'on-light') : '';
+  const clear = seeThrough && bg.kind === 'theme';
+  const tone = picture || clear ? 'on-picture' : base ? (contrast('#ffffff', base) >= contrast('#111111', base) ? 'on-dark' : 'on-light') : '';
   const style: CSSProperties = {
     width: sideways ? '100cqh' : '100cqw',
     height: sideways ? '100cqw' : '100cqh',
     transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
-    background: bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? `linear-gradient(135deg, ${bg.from}, ${bg.to})` : undefined,
+    background: bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? `linear-gradient(135deg, ${bg.from}, ${bg.to})` : clear ? 'rgba(0, 0, 0, 0.45)' : undefined,
   };
   return (
     <section className={`life-panel ${tone} ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
