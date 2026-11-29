@@ -895,9 +895,11 @@ test('#tag search and the tag browser find tagged cards', async ({ page, isMobil
   await tagBox.fill('ramp');
   await tagBox.press('Enter');
   await page.locator('.modal-close').click();
+  await expect(page.locator('.modal')).toHaveCount(0);
 
   // The tag browser on the main page lists the tag and opens into its cards.
-  await page.goto('/');
+  // Closing the window steps back in history; if that lands mid-navigation the goto is aborted, so try once more.
+  await page.goto('/').catch(() => page.goto('/'));
   await page.getByRole('button', { name: '🏷 Tags', exact: true }).click();
   const pick = page.locator('.tag-pick', { hasText: 'ramp' });
   await expect(pick).toContainText('1');
@@ -1074,6 +1076,17 @@ test('help page opens from the top bar and shows the version', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Help & about' })).toBeVisible();
   await expect(page.locator('.help-page')).toContainText(/Version \d+\.\d+\.\d+/);
   await expect(page.getByRole('link', { name: 'Open an issue on GitHub' })).toHaveAttribute('href', /github\.com\/balogconnor-design\/the-grimoire\/issues/);
+  expect(errors).toEqual([]);
+});
+
+test('a deck saved in one tab appears in another open tab without reloading', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  await createDeck(page, 'Seen In Both Tabs');
+  await expect(other.getByText('Seen In Both Tabs').first()).toBeVisible();
+  await other.close();
   expect(errors).toEqual([]);
 });
 
