@@ -1149,6 +1149,40 @@ test('life tracker: set up, tap and hold, undo and redo, resume after a reload',
   expect(errors).toEqual([]);
 });
 
+/** Start a life tracker game with these player names (default starting life). */
+async function startLifeGame(page: Page, names: string[]) {
+  await open(page);
+  await page.goto('/#/life');
+  await page.getByRole('radio', { name: String(names.length) }).first().click();
+  for (const [i, n] of names.entries()) await page.getByLabel('Player name').nth(i).fill(n);
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.locator('.life-panel')).toHaveCount(names.length);
+}
+
+test('life tracker: commander damage takes life and warns at 21, eliminate, commander tax', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startLifeGame(page, ['Ana', 'Bo']);
+  const ana = page.locator('.life-panel', { hasText: 'Ana' });
+  await page.getByRole('button', { name: 'Ana: commander damage and tax' }).click();
+  const tools = page.getByRole('dialog', { name: 'Ana: tools' });
+  const plus = tools.getByRole('button', { name: "Bo's commander plus 1" });
+  for (let i = 0; i < 21; i++) await plus.click();
+  await tools.getByRole('button', { name: 'Close' }).click();
+  await expect(ana.locator('.life-total')).toHaveText('19');
+  await expect(ana.locator('.life-lethal')).toContainText("21 commander damage from Bo's commander");
+  await ana.getByRole('button', { name: 'Eliminate' }).click();
+  await expect(ana).toHaveClass(/out/);
+  // Undo brings Ana back; the whole run of + taps is one more step.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(ana).not.toHaveClass(/out/);
+
+  // Bo has no commander set, so tax shows only once one is chosen; damage works without one.
+  await page.getByRole('button', { name: 'Bo: commander damage and tax' }).click();
+  await expect(page.getByRole('dialog', { name: 'Bo: tools' })).toContainText("Ana's commander");
+  await page.screenshot({ path: 'test-results/life-tools.png' });
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

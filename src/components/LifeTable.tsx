@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { changeLife, redo, rematch, undo, warnings, type Game, type Player } from '../lib/game';
+import { PlayerTools } from './LifeTools';
 
 /** One seat: its grid area and how far its panel turns to face that side of the table. */
 interface Seat { area: string; rotate: 0 | 90 | 180 | 270 }
@@ -55,13 +56,11 @@ function useWakeLock() {
   }, []);
 }
 
-export function LifeTable({ game, onChange, onNewGame, onExit, renderExtras }: {
+export function LifeTable({ game, onChange, onNewGame, onExit }: {
   game: Game;
   onChange: (g: Game) => void;
   onNewGame: () => void;
   onExit: () => void;
-  /** Extra controls on each panel (commander damage, counters…), added by later stages. */
-  renderExtras?: (p: Player) => ReactNode;
 }) {
   const portrait = usePortrait();
   useWakeLock();
@@ -70,7 +69,10 @@ export function LifeTable({ game, onChange, onNewGame, onExit, renderExtras }: {
   // Latest game for handlers that fire later (hold-to-repeat timers).
   const ref = useRef(game);
   ref.current = game;
-  const apply = (fn: (g: Game) => Game) => onChange(fn(ref.current));
+  const apply = (fn: (g: Game) => Game) => {
+    ref.current = fn(ref.current); // two changes before the next render still both count
+    onChange(ref.current);
+  };
 
   return (
     <div className="life-table" style={{ gridTemplateAreas: areas }}>
@@ -79,7 +81,7 @@ export function LifeTable({ game, onChange, onNewGame, onExit, renderExtras }: {
           <PlayerPanel
             player={p} rotate={seats[i].rotate} first={game.firstPlayer === p.id && game.past.length === 0}
             onLife={(d) => apply((g) => changeLife(g, p.id, d))}
-            extras={renderExtras?.(p)}
+            extras={<PlayerTools game={game} player={p} apply={apply} />}
           />
         </div>
       ))}
@@ -171,7 +173,7 @@ function PlayerPanel({ player: p, rotate, first, onLife, extras }: {
         {warn.length > 0 && <span className="life-warn">⚠ {warn.join(' · ')}</span>}
         {p.eliminated && <span className="life-warn">Eliminated</span>}
       </div>
-      {extras && <div className="life-extras">{extras}</div>}
+      {extras}
     </section>
   );
 }
