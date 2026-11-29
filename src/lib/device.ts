@@ -1,9 +1,13 @@
 // Facts about the browser/device the app is running in, and the data-safety rules built on them.
 // The pure functions take their inputs as arguments so they can be unit-tested without a browser.
+import { Capacitor } from '@capacitor/core';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const BACKUP_STALE_DAYS = 30;
 export const BACKUP_SNOOZE_DAYS = 7;
+
+/** Running inside the Android app (Capacitor), not a browser. */
+export const isNativeApp = () => Capacitor.isNativePlatform();
 
 /** The portable launcher serves the app on this port (see portable/Launcher.cs). */
 export const PORTABLE_PORT = '47823';

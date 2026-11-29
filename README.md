@@ -6,6 +6,31 @@ A browser-based deck builder and collection tracker for Magic: The Gathering, fo
 
 Everything is stored locally in your browser (IndexedDB). There's no account, no server and no sync. Use **Collection → Export & backup** to keep a copy of your data or move it to another device.
 
+## Install
+
+**On a computer (Windows, Mac, Linux):** open [the-grimoire.app](https://the-grimoire.app) in Chrome or Edge and click the install icon at the right of the address bar (or menu → *Install The Grimoire*). It opens in its own window and works offline. It updates itself: when a new version is out, a bar offers **Reload**.
+
+**On Android, two choices:**
+- *The web app:* open the site in Chrome → menu → *Install app* (or *Add to Home screen*).
+- *The Android app (APK):* on the phone, open the [latest release](https://github.com/balogconnor-design/the-grimoire/releases/latest) and download `the-grimoire-<version>.apk`. Open the downloaded file. The first time, Android asks to allow installs from your browser or Files app: tap **Settings**, turn on **Allow from this source**, go back and tap **Install**. If Play Protect warns about an unknown app, choose **Install anyway** (the app is open source and signed by its developer).
+  - *Updating:* the app checks for new versions once a day and shows **⬆ Update available** in 🔔 (Settings → Updates turns this off). Download the new APK and install it over the old one; your data stays. Never uninstall to update: uninstalling deletes the app's data.
+  - *Automatic update tracking:* [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's releases and install new APKs for you. Add the app with the URL `https://github.com/balogconnor-design/the-grimoire`.
+  - Combo checks need the website; everything else works offline in the app.
+
+**On iPhone or iPad:** open the site in Safari → Share → *Add to Home Screen*. Install it before adding anything: the home-screen app keeps its own data, separate from Safari.
+
+**Moving your data, or keeping it safe:** each browser, installed app and phone keeps its own separate data. Make a backup with **Settings → Backup → Back up or restore… → Full backup** (or Collection → Export & backup); on a phone, choose *Save to Files* or *Drive* in the share sheet. On the other device, open the same window → **Restore**, pick the file, and choose **Merge** (keep what's there and add the backup) or **Replace** (make it an exact copy). A brand-new, empty library also offers **Restore a backup**.
+
+## Android app (for developers)
+
+The APK is the same Vite build inside a WebView, made with [Capacitor](https://capacitorjs.com) (`capacitor.config.ts`, project in `android/`). Nothing Android-related is built locally: `.github/workflows/android.yml` builds a debug APK on pull requests that touch the Android project, and a signed release APK when a version tag is pushed, attaching it to a GitHub Release.
+
+- **Version:** one number, `version` in `package.json`, used by the web app (`__APP_VERSION__`), the APK (`versionName`; `versionCode` is `a*1000000 + b*10000 + c*100 + d`) and the release tag. To release: bump `package.json`, merge, then `git tag v<version> && git push origin v<version>`. The workflow refuses a tag that doesn't match.
+- **Signing:** a PKCS#12 keystore (alias `grimoire`) that lives outside the repo with its owner, plus three Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. `android/app/build.gradle` reads them from the environment; `*.p12`, `*.jks` and `*.keystore` are git-ignored.
+- **In the app:** `isNativeApp()` (`src/lib/device.ts`) turns off the service worker (updates come as APKs) and combo checks (the proxy only answers the website). Backups and exports are written to the app's cache with `@capacitor/filesystem` and handed to the share sheet with `@capacitor/share`. `src/lib/updates.ts` checks the GitHub Releases API once a day and adds an inbox notice for a newer version.
+- **Icons and splash:** `powershell -ExecutionPolicy Bypass -File scripts/make-android-icons.ps1` regenerates them from the logo.
+- After changing web code, `npm run build && npx cap sync android` copies it into the Android project (the copied files are git-ignored; CI does this itself).
+
 ## Run it
 
 ```

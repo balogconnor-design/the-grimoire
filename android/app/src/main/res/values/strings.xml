@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">The Grimoire</string>
+    <string name="title_activity_main">The Grimoire</string>
+    <string name="package_name">app.thegrimoire</string>
+    <string name="custom_url_scheme">app.thegrimoire</string>
+</resources>

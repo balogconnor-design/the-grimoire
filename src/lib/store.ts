@@ -321,6 +321,9 @@ export interface Settings {
   alertPrinting?: boolean;
   /** When the watchlist was last checked for alerts. */
   lastAlertCheck?: number;
+  /** Android app: check GitHub Releases for a newer version (on unless false). */
+  checkUpdates?: boolean;
+  lastUpdateCheck?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = { buyListMode: 'sum', ignoreBasics: true, conditionAdjust: false };

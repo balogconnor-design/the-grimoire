@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { Deck } from '../types';
 import type { Combo, ComboResult } from '../../shared/spellbook';
 import { commanderEntry } from './rules';
-import { isPortable } from './device';
+import { isNativeApp, isPortable } from './device';
 import { db } from './store';
 
 /**
@@ -15,7 +15,8 @@ export type { Combo, ComboResult, ComboTag } from '../../shared/spellbook';
 export { COMBO_TAG_LABEL } from '../../shared/spellbook';
 
 /** The proxy only exists on the website (and the dev/preview servers), not in the old portable build. */
-export const combosAvailable = () => !isPortable();
+// The proxy only answers the website itself, so the portable build and the Android app go without.
+export const combosAvailable = () => !isPortable() && !isNativeApp();
 
 export interface SavedCombos { result: ComboResult; signature: string; checkedAt: number }
 export interface ComboState { state: 'idle' | 'checking' | 'error'; error?: string; saved?: SavedCombos }

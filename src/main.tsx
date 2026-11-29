@@ -8,6 +8,7 @@ import { applyTheme } from './lib/themes';
 import { loadSymbology } from './lib/scryfall';
 import { autoRefreshCollection, backfillLedger } from './lib/collection';
 import { startAlertChecks } from './lib/alerts';
+import { startUpdateChecks } from './lib/updates';
 import { watchScryfallTagSettings } from './lib/scryfallTags';
 import './styles.css';
 
@@ -17,6 +18,8 @@ void loadAll().then(async () => {
   await autoRefreshCollection();
   // Watchlist alerts: on launch, then hourly while open (each check skips itself if one ran in the last 12 hours).
   startAlertChecks();
+  // Android app only: is there a newer release on GitHub?
+  startUpdateChecks();
 });
 // Scryfall tags (opt-in): the bundled data loads the first time they are turned on.
 watchScryfallTagSettings();
