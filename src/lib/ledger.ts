@@ -296,7 +296,7 @@ export function summaryToCSV(txs: SaleRecord[], p: Period, opts: SummaryOpts = {
 export function exportTransactions(txs: SaleRecord[], what: 'purchased' | 'sold' | 'all' | 'inactive', from?: string, to?: string) {
   const pick = txs.filter((s) => inRange(s.date, from, to)).filter((s) =>
     what === 'purchased' ? s.kind === 'bought' || s.kind === 'received' : what === 'all' ? true : isDisposal(s));
-  const name = what === 'purchased' ? 'cards-purchased' : what === 'sold' ? 'cards-sold' : what === 'inactive' ? 'sold-and-traded-cards' : 'transactions';
+  const name = what === 'purchased' ? 'cards-purchased' : what === 'sold' ? 'cards-sold-or-traded' : what === 'inactive' ? 'sold-and-traded-cards' : 'transactions';
   download(`${name}-${rangeName(from, to)}.csv`, transactionsToCSV([...pick].sort((a, b) => a.date.localeCompare(b.date))), 'text/csv');
   return pick.length;
 }

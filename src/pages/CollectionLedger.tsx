@@ -106,7 +106,7 @@ export function Transactions() {
     <div className="transactions">
       <div className="stat-grid">
         <Stat label="Spent (bought)" sub={`${spent.copies.toLocaleString()} cards in · ${received} received in trades`}>{formatUSD(spent.spent)}</Stat>
-        <Stat label="Received (sold)" sub={`${realized.copies.toLocaleString()} cards sold · ${realized.count} transactions`}>{formatUSD(realized.proceeds)}</Stat>
+        <Stat label="Sales income" sub={`${realized.copies.toLocaleString()} cards sold · ${realized.count} transactions`}>{formatUSD(realized.proceeds)}</Stat>
         <Stat label="Cost of cards sold" sub="where purchase price was known">{formatUSD(realized.cost)}</Stat>
         <Stat label="Realized gain / loss" sub={`${filtered ? 'for the filtered transactions' : 'all time'} · trades not included`}>
           {realized.count ? <PLBadge diff={realized.pl} pct={realized.pct} /> : <span className="muted">—</span>}
