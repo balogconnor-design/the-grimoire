@@ -125,7 +125,7 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
             <button className="btn" onClick={() => count(exportTransactions(sales, 'purchased', from || undefined, to || undefined))}>Download .csv</button>
           </div>
           <div className="export-choice">
-            <div><b>Cards sold in range</b><p className="muted small">Sales and trades: sale price, cost basis, gain/loss, where, buyer / trade partner, notes.</p></div>
+            <div><b>Cards sold or traded away in range</b><p className="muted small">Sales and trades: sale price, cost basis, gain/loss, where, buyer / trade partner, notes.</p></div>
             <button className="btn" onClick={() => count(exportTransactions(sales, 'sold', from || undefined, to || undefined))}>Download .csv</button>
           </div>
           <div className="export-choice">

@@ -45,7 +45,8 @@ const describe = (name: string, qty: number) => (qty > 1 ? `${qty}× ${name}` : 
 export async function recordTrade(t: { give: TradeGive[]; get: TradeGet[]; cash: number; date: string; counterparty?: string; notes?: string } & Where) {
   const groupId = uid();
   const giveItems = t.give.map((g) => ({ g, item: collectionT.get(g.itemId)! })).filter((x) => x.item);
-  const received = t.get.reduce((s, x) => s + x.value * x.qty, 0) + t.cash;
+  // Paying more cash than the cards you get are worth leaves the cards you gave at $0, never below.
+  const received = Math.max(0, t.get.reduce((s, x) => s + x.value * x.qty, 0) + t.cash);
   const shares = splitTotal(received, giveItems.map(({ g }) => ({ weight: g.value, qty: g.qty })));
   const who = t.counterparty ? ` with ${t.counterparty}` : '';
   const gotNames = [...t.get.map((x) => describe(x.card.name, x.qty)), ...(t.cash > 0 ? [`$${t.cash.toFixed(2)}`] : [])];
@@ -295,7 +296,7 @@ export function summaryToCSV(txs: SaleRecord[], p: Period, opts: SummaryOpts = {
 export function exportTransactions(txs: SaleRecord[], what: 'purchased' | 'sold' | 'all' | 'inactive', from?: string, to?: string) {
   const pick = txs.filter((s) => inRange(s.date, from, to)).filter((s) =>
     what === 'purchased' ? s.kind === 'bought' || s.kind === 'received' : what === 'all' ? true : isDisposal(s));
-  const name = what === 'purchased' ? 'cards-purchased' : what === 'sold' ? 'cards-sold' : what === 'inactive' ? 'sold-and-traded-cards' : 'transactions';
+  const name = what === 'purchased' ? 'cards-purchased' : what === 'sold' ? 'cards-sold-or-traded' : what === 'inactive' ? 'sold-and-traded-cards' : 'transactions';
   download(`${name}-${rangeName(from, to)}.csv`, transactionsToCSV([...pick].sort((a, b) => a.date.localeCompare(b.date))), 'text/csv');
   return pick.length;
 }

@@ -182,7 +182,9 @@ drive, replace the `.exe` and `app\` and keep `data\`.
 
 ### Transactions and earnings
 - **Ledger:** every purchase, sale and card-for-card trade, filterable (including a **Trades** filter) and exportable to CSV. The export follows the active filter.
-- **Sales and trades:** sell one or more lots, sell a whole deck, or record a trade. Received cards take their trade value as cost basis.
+- **Sales and trades:** sell one or more lots, sell a whole deck, or record a trade. Received cards take their trade value as cost basis. Cards given are valued at what came back
+  (cards received plus or minus cash), never below $0. Cash in a trade stays part of the trade, not sale earnings or spend
+  (tested in `tests/trade.test.ts`). The date-range filters use local dates, like the transactions.
 - **Purchased decks:** record a deck you bought (e.g. a precon); its price is split across the cards so the per-card costs add up exactly to what you paid.
 - **Earnings summary:** realized gain/loss by week, month, quarter or year. Trades are kept out of the earnings and shown separately (cards traded away and cards received).
 
