@@ -73,6 +73,8 @@ jobs:
           mkdir -p out
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             cp android/app/build/outputs/apk/release/app-release.apk "out/the-grimoire-${{ steps.version.outputs.version }}.apk"
+            # The same APK under a fixed name, so .../releases/latest/download/the-grimoire.apk (and the-grimoire.app/download) always works.
+            cp android/app/build/outputs/apk/release/app-release.apk out/the-grimoire.apk
           else
             cp android/app/build/outputs/apk/debug/app-debug.apk "out/the-grimoire-${{ steps.version.outputs.version }}-debug.apk"
           fi
@@ -91,4 +93,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" out/*.apk \
             --title "The Grimoire ${{ steps.version.outputs.version }}" \
             --generate-notes \
-            --notes "Android: download the .apk below and open it to install or update (your data stays). The website, https://the-grimoire.app, updates by itself."
+            --notes "Android: download the .apk below and open it to install or update (your data stays). Both .apk files are the same app; https://the-grimoire.app/download always gets the newest. The website, https://the-grimoire.app, updates by itself."
