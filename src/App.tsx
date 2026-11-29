@@ -1,26 +1,16 @@
 import { HoverArtLayer } from './components/HoverArt';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Library } from './pages/Library';
 import { DeckPage } from './pages/DeckPage';
-import { CollectionPage, type CollectionTab } from './pages/CollectionPage';
+import { CollectionPage } from './pages/CollectionPage';
 import { HelpPage } from './pages/HelpPage';
-import { navigate } from './lib/router';
+import { navigate, parseRoute, usePath } from './lib/router';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { DataSafety } from './components/DataSafety';
 import { isPortable } from './lib/device';
 import logoUrl from './assets/grimoire-logo.png';
 
 const THEME_COLOR: Record<string, string> = { dark: '#141414', light: '#f3f5f8' };
-
-function useHashRoute() {
-  const [hash, setHash] = useState(() => window.location.hash.slice(1) || '/');
-  useEffect(() => {
-    const on = () => setHash(window.location.hash.slice(1) || '/');
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
-  return hash;
-}
 
 type Theme = 'dark' | 'light';
 function useTheme(): [Theme, () => void] {
@@ -45,18 +35,14 @@ function useTheme(): [Theme, () => void] {
 }
 
 export function App() {
-  const route = useHashRoute();
+  const path = usePath();
+  const route = useMemo(() => parseRoute(path), [path]);
   const [theme, toggleTheme] = useTheme();
-  const deckMatch = route.match(/^\/deck\/([^/]+)/);
-  const collMatch = route.match(/^\/collection(?:\/(\w+))?/);
-  const rawTab = collMatch?.[1] === 'sales' ? 'transactions' : collMatch?.[1] ?? '';
-  const collTab = (['inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch'].includes(rawTab) ? rawTab : 'overview') as CollectionTab;
-  const helpMatch = route.startsWith('/help');
-  const section = deckMatch ? 'decks' : collMatch ? 'collection' : helpMatch ? 'help' : 'home';
+  const section = route.page;
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [route]);
+  }, [path]);
 
   return (
     <div className="app">
@@ -66,7 +52,7 @@ export function App() {
           <span className="brand-name">The Grimoire</span>
         </button>
         <nav className="main-nav" aria-label="Main">
-          <button className={`nav-link ${section === 'home' || section === 'decks' ? 'on' : ''}`} onClick={() => navigate('/')}>Search & Decks</button>
+          <button className={`nav-link ${section === 'home' || section === 'deck' ? 'on' : ''}`} onClick={() => navigate('/')}>Search & Decks</button>
           <button className={`nav-link ${section === 'collection' ? 'on' : ''}`} onClick={() => navigate('/collection')}>Collection</button>
         </nav>
         <span className="muted small topbar-tag">card data from Scryfall</span>
@@ -78,7 +64,10 @@ export function App() {
       <DataSafety />
       <HoverArtLayer />
       <main>
-        {deckMatch ? <DeckPage key={deckMatch[1]} id={deckMatch[1]} /> : collMatch ? <CollectionPage tab={collTab} /> : helpMatch ? <HelpPage /> : <Library />}
+        {route.page === 'deck' ? <DeckPage key={route.id} id={route.id} />
+          : route.page === 'collection' ? <CollectionPage tab={route.tab} />
+            : route.page === 'help' ? <HelpPage />
+              : <Library />}
       </main>
       {/* The portable launcher already works offline, so it skips the service worker (which would
           otherwise keep serving the old app after the portable app folder is replaced). */}
