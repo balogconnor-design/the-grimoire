@@ -1605,3 +1605,14 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-table-art::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.2); }
 .life-seat { z-index: 1; }
 .life-menu { max-height: 90dvh; overflow-y: auto; }
+
+/* Life tracker: opposing commanders (solo) and token counters/keywords (LifeTools.tsx) */
+.life-opponents { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.life-opponent-adder h4 { margin-top: 8px; }
+.life-token { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.life-token.open { border-color: var(--accent); }
+.life-token-more { align-self: flex-start; min-height: 40px; padding: 4px 10px; border: 0; border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text-2); font-size: 0.95rem; text-align: left; }
+.life-token-extras { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.life-keywords { display: flex; flex-wrap: wrap; gap: 6px; }
+.life-tools .life-keywords .chip { min-height: 42px; padding: 6px 12px; font-size: 0.95rem; }
+.life-tools .icon-btn.sm { min-width: 46px; min-height: 46px; font-size: 1.3rem; }

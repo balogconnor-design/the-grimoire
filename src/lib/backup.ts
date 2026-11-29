@@ -358,7 +358,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
   const images = keep<BackupImage>(arr(b.images, 'images'), 'images', (i) =>
     isStr(i.id) && isStr(i.type) && typeof i.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(i.data) ? { id: i.id, type: i.type, data: i.data } : null);
   const g = b.game;
-  const game = isObj(g) && Array.isArray(g.players) && g.players.length >= 2 && Array.isArray(g.past) && Array.isArray(g.future) ? (g as unknown as Game) : null;
+  const game = isObj(g) && Array.isArray(g.players) && g.players.length >= 1 && Array.isArray(g.past) && Array.isArray(g.future) ? (g as unknown as Game) : null;
 
   const backup: Backup = {
     app: BACKUP_APP,

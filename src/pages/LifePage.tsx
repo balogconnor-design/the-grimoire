@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LifeTable } from '../components/LifeTable';
+import { OpponentAdder } from '../components/LifeTools';
 import {
-  MAX_PLAYERS, MIN_PLAYERS, newGame, pickFirstPlayer, renamePlayer, setCommanders, setPlayerCount, setStartingLife, startGame,
+  addOpponent, removeOpponent, MAX_PLAYERS, MIN_PLAYERS, newGame, pickFirstPlayer, renamePlayer, setCommanders, setPlayerCount, setStartingLife, startGame,
   type Game, type GameCommander, type Player,
 } from '../lib/game';
 import { navigate } from '../lib/router';
@@ -90,7 +91,8 @@ function Setup({ game, onChange }: { game: Game; onChange: (g: Game) => void }) 
       }
     }, 90);
   };
-  const highlighted = rolling ?? game.firstPlayer;
+  const solo = game.players.length === 1;
+  const highlighted = solo ? undefined : rolling ?? game.firstPlayer;
 
   return (
     <div className="life-page life-setup">
@@ -129,8 +131,26 @@ function Setup({ game, onChange }: { game: Game; onChange: (g: Game) => void }) 
         ))}
       </ol>
 
+      {solo && (
+        <section className="panel life-setup-section">
+          <p className="muted small">Playing on your own device? List the commanders you're up against to track the commander damage each one deals you. You can add more during the game.</p>
+          {(game.opponents ?? []).length > 0 && (
+            <ul className="life-opponents">
+              {(game.opponents ?? []).map((o) => (
+                <li key={o.uid} className="life-cmd-chip">
+                  {o.art && <img src={o.art} alt="" />}
+                  <span className="truncate">{o.name}</span>
+                  <button className="icon-btn sm" aria-label={`Remove ${o.name}`} onClick={() => onChange(removeOpponent(game, o.uid))}>×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <OpponentAdder onAdd={(o) => onChange(addOpponent(game, o))} />
+        </section>
+      )}
+
       <div className="life-setup-actions">
-        <button className="btn" onClick={roll} disabled={!!rolling}>🎲 Who goes first?</button>
+        {!solo && <button className="btn" onClick={roll} disabled={!!rolling}>🎲 Who goes first?</button>}
         <button className="btn btn-primary" onClick={() => onChange(startGame(game))}>Start game</button>
       </div>
     </div>

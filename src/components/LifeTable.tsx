@@ -31,7 +31,8 @@ interface Seat { area: string; rotate: 0 | 90 | 180 | 270 }
  */
 export function seatLayout(count: number, portrait: boolean): { areas: string; seats: Seat[] } {
   const s = (area: string, rotate: Seat['rotate']): Seat => ({ area, rotate });
-  if (count <= 2) return { areas: '"a" "b"', seats: [s('a', 180), s('b', 0)] };
+  if (count <= 1) return { areas: '"a"', seats: [s('a', 0)] }; // solo: one panel facing you
+  if (count === 2) return { areas: '"a" "b"', seats: [s('a', 180), s('b', 0)] };
   if (portrait) {
     switch (count) {
       case 3: return { areas: '"a b" "c c"', seats: [s('a', 90), s('b', 270), s('c', 0)] };

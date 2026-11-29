@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import {
   addCounter, addToken, BUILT_IN_COUNTERS, changeCasts, changeCommanderDamage, changeCounter, changeToken, cmdKey, commanderTax,
+  addOpponent, changeTokenCounter, isPlainToken, opponentKey, removeOpponent, splitToken, toggleTokenKeyword, TOKEN_COUNTERS, TOKEN_KEYWORDS,
   COMMON_TOKENS, COUNTER_LABELS, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON, removeCounter, removeToken, setBackground, setEliminated,
   toggleMarker, type Background, type Game, type Player,
 } from '../lib/game';
@@ -42,10 +43,17 @@ export function Stepper({ label, value, onStep, suffix, danger }: { label: strin
   );
 }
 
-/** Opposing commanders: a player with none still deals commander damage as "<name>'s commander". */
-const sourcesFor = (game: Game, target: Player) =>
-  game.players.filter((p) => p.id !== target.id).flatMap((p) =>
-    (p.commanders.length ? p.commanders : [{ id: '', name: `${p.name}'s commander` }]).map((c, i) => ({ player: p, index: i, name: c.name })));
+interface DamageSource { key: string; sourceId: string; index: number; name: string; opponentUid?: string }
+
+/**
+ * Who can deal this player commander damage: the other players' commanders (a player with none
+ * still deals it as "<name>'s commander"), and any opposing commanders listed for a 1-player game.
+ */
+const sourcesFor = (game: Game, target: Player): DamageSource[] => [
+  ...game.players.filter((p) => p.id !== target.id).flatMap((p) =>
+    (p.commanders.length ? p.commanders : [{ id: '', name: `${p.name}'s commander` }]).map((c, i) => ({ key: cmdKey(p.id, i), sourceId: p.id, index: i, name: c.name }))),
+  ...(game.opponents ?? []).map((o) => ({ key: opponentKey(o), sourceId: opponentKey(o), index: 0, name: o.name, opponentUid: o.uid })),
+];
 
 /** The bar along the bottom of a panel, and the tools window it opens (turned with the panel). */
 /**
@@ -64,7 +72,7 @@ export function toolsWindowStyle(rotate: number): CSSProperties {
 
 export function PlayerTools({ game, player: p, apply, rotate = 0 }: { game: Game; player: Player; apply: Apply; rotate?: number }) {
   const [open, setOpen] = useState<ToolTab | null>(null);
-  const lethal = sourcesFor(game, p).filter((s) => (p.cmdDamage[cmdKey(s.player.id, s.index)] ?? 0) >= LETHAL_COMMANDER_DAMAGE);
+  const lethal = sourcesFor(game, p).filter((s) => (p.cmdDamage[s.key] ?? 0) >= LETHAL_COMMANDER_DAMAGE);
   const maxCmd = Math.max(0, ...Object.values(p.cmdDamage));
   const casts = p.casts.reduce((a, b) => a + b, 0);
   const shownCounters = Object.entries(p.counters).filter(([, n]) => n > 0);
@@ -121,13 +129,18 @@ function DamageTab({ game, player: p, apply }: { game: Game; player: Player; app
     <>
       <h4>Commander damage taken</h4>
       <p className="life-tools-note">Also changes life. 21 from one commander is lethal.</p>
+      {sources.length === 0 && <p className="life-tools-note">No opposing commanders yet. Add the ones you're playing against below.</p>}
       {sources.map((s) => {
-        const n = p.cmdDamage[cmdKey(s.player.id, s.index)] ?? 0;
-        return (
-          <Stepper key={`${s.player.id}:${s.index}`} label={s.name} value={n} danger={n >= LETHAL_COMMANDER_DAMAGE}
-            onStep={(d) => apply((g) => changeCommanderDamage(g, p.id, s.player.id, s.index, d))} />
-        );
+        const n = p.cmdDamage[s.key] ?? 0;
+        const stepper = <Stepper label={s.name} value={n} danger={n >= LETHAL_COMMANDER_DAMAGE} onStep={(d) => apply((g) => changeCommanderDamage(g, p.id, s.sourceId, s.index, d))} />;
+        return s.opponentUid ? (
+          <div key={s.key} className="life-row-remove">
+            {stepper}
+            <button className="icon-btn sm" aria-label={`Remove ${s.name}`} onClick={() => apply((g) => removeOpponent(g, s.opponentUid!))}>×</button>
+          </div>
+        ) : <div key={s.key}>{stepper}</div>;
       })}
+      {game.players.length === 1 && <OpponentAdder onAdd={(o) => apply((g) => addOpponent(g, o))} />}
       {p.commanders.length > 0 && (
         <>
           <h4>Commander tax</h4>
@@ -212,13 +225,7 @@ function TokensTab({ player: p, apply }: { player: Player; apply: Apply }) {
     <>
       <h4>Tokens</h4>
       {p.tokens.length === 0 && <p className="life-tools-note">No tokens yet.</p>}
-      {p.tokens.map((t) => (
-        <div key={t.id} className="life-row-remove">
-          {t.art && <img className="life-token-art" src={t.art} alt="" />}
-          <Stepper label={t.name} value={t.count} onStep={(d) => apply((g) => changeToken(g, p.id, t.id, d))} />
-          <button className="icon-btn sm" aria-label={`Remove ${t.name} tokens`} onClick={() => apply((g) => removeToken(g, p.id, t.id))}>×</button>
-        </div>
-      ))}
+      {p.tokens.map((t) => <TokenRow key={t.id} player={p} token={t} apply={apply} />)}
       <h4>Add</h4>
       <div className="life-quick-tokens">
         {COMMON_TOKENS.map((n) => <button key={n} className="chip" onClick={() => add(n)}>+ {n}</button>)}
@@ -316,5 +323,103 @@ export function BackgroundPicker({ name, value, onChange, art, allowArt = true, 
       {status && <p className="life-tools-note" role="status">{status}</p>}
       <p className="life-tools-note">Your picture is shrunk and saved only on this device.</p>
     </>
+  );
+}
+
+
+/** Add an opposing commander by name, or pick one from a deck or Scryfall (1-player games). */
+export function OpponentAdder({ onAdd }: { onAdd: (o: { name: string; id?: string; art?: string }) => void }) {
+  const [name, setName] = useState('');
+  const [found, setFound] = useState<Card[]>([]);
+  const [status, setStatus] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    onAdd({ name: name.trim() });
+    setName('');
+    setFound([]);
+  };
+  const search = async () => {
+    if (!name.trim()) return;
+    setStatus('Searching…');
+    try {
+      const list = await searchCards(`${name.trim()} is:commander`);
+      setFound(list.data.slice(0, 8));
+      setStatus(list.data.length ? '' : 'No commanders match. Add will still add the name as typed.');
+    } catch {
+      setFound([]);
+      setStatus("No commanders match, or Scryfall can't be reached. Add will still add the name as typed.");
+    }
+  };
+  return (
+    <div className="life-opponent-adder">
+      <h4>Opponents' commanders</h4>
+      <form className="life-add-row" onSubmit={submit}>
+        <input className="input input-sm" value={name} onChange={(e) => setName(e.target.value)} placeholder="Commander name, e.g. Atraxa" aria-label="Opponent's commander" maxLength={60} />
+        <button className="btn btn-sm" disabled={!name.trim()}>Add</button>
+        <button type="button" className="btn btn-sm" disabled={!name.trim()} onClick={() => void search()}>Find card</button>
+      </form>
+      {status && <p className="life-tools-note">{status}</p>}
+      {found.length > 0 && (
+        <div className="life-token-results">
+          {found.map((c) => {
+            const art = cardImage(c, 'art_crop');
+            return (
+              <button key={c.id} className="life-token-result" onClick={() => { onAdd({ name: c.name, id: c.id, art }); setName(''); setFound([]); setStatus(''); }} title={c.name}>
+                {art && <img src={art} alt="" loading="lazy" />}
+                <span className="truncate">{c.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One token stack: count, and (opened) its counters and keywords, which apply to every token in it. */
+function TokenRow({ player: p, token: t, apply }: { player: Player; token: Player['tokens'][number]; apply: Apply }) {
+  const [open, setOpen] = useState(false);
+  const [counter, setCounter] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const counters = Object.entries(t.counters ?? {}).filter(([, n]) => n > 0);
+  const keywords = t.keywords ?? [];
+  const summary = [...counters.map(([k, n]) => (n === 1 ? k : `${k} ×${n}`)), ...keywords].join(' · ');
+  const counterNames = [...new Set([...TOKEN_COUNTERS, ...counters.map(([k]) => k)])];
+  const hasKw = (k: string) => keywords.some((x) => x.toLowerCase() === k.toLowerCase());
+  return (
+    <div className={`life-token ${open ? 'open' : ''}`}>
+      <div className="life-row-remove">
+        {t.art && <img className="life-token-art" src={t.art} alt="" />}
+        <Stepper label={t.name} value={t.count} onStep={(d) => apply((g) => changeToken(g, p.id, t.id, d))} />
+        <button className="icon-btn sm" aria-label={`Remove ${t.name} tokens`} onClick={() => apply((g) => removeToken(g, p.id, t.id))}>×</button>
+      </div>
+      <button className="life-token-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {summary || 'Counters & keywords'} <span aria-hidden>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="life-token-extras">
+          <p className="life-tools-note">On {t.count === 1 ? 'this token' : `each of these ${t.count} tokens`}.{t.count > 1 ? ' To change just one, split it off first.' : ''}</p>
+          {counterNames.map((k) => (
+            <Stepper key={k} label={`${k} counters`} value={t.counters?.[k] ?? 0} onStep={(d) => apply((g) => changeTokenCounter(g, p.id, t.id, k, d))} />
+          ))}
+          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); apply((g) => changeTokenCounter(g, p.id, t.id, counter, 1)); setCounter(''); }}>
+            <input className="input input-sm" value={counter} onChange={(e) => setCounter(e.target.value)} placeholder="Other counter, e.g. Shield" aria-label="Other token counter" maxLength={24} />
+            <button className="btn btn-sm" disabled={!counter.trim()}>Add counter</button>
+          </form>
+          <div className="life-keywords" role="group" aria-label={`${t.name} keywords`}>
+            {[...new Set([...TOKEN_KEYWORDS, ...keywords])].map((k) => (
+              <button key={k} className={`chip ${hasKw(k) ? 'chip-on' : ''}`} aria-pressed={hasKw(k)} onClick={() => apply((g) => toggleTokenKeyword(g, p.id, t.id, k))}>{k}</button>
+            ))}
+          </div>
+          <form className="life-add-row" onSubmit={(e) => { e.preventDefault(); if (!hasKw(keyword)) apply((g) => toggleTokenKeyword(g, p.id, t.id, keyword)); setKeyword(''); }}>
+            <input className="input input-sm" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Other keyword, e.g. Prowess" aria-label="Other token keyword" maxLength={30} />
+            <button className="btn btn-sm" disabled={!keyword.trim()}>Add keyword</button>
+          </form>
+          {t.count > 1 && <button className="btn btn-sm" onClick={() => apply((g) => splitToken(g, p.id, t.id))}>Split one off</button>}
+          {!isPlainToken(t) && <p className="life-tools-note">New tokens of this kind start a separate, plain stack.</p>}
+        </div>
+      )}
+    </div>
   );
 }
