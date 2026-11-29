@@ -7,8 +7,8 @@ import {
 const start = (n = 4, life = 40) => startGame(newGame(n, life, 0), 0);
 
 describe('life tracker game', () => {
-  it('sets up 2-6 players at the starting life', () => {
-    expect(newGame(1, 40).players).toHaveLength(2);
+  it('sets up 1-6 players at the starting life', () => {
+    expect(newGame(0, 40).players).toHaveLength(1);
     expect(newGame(9, 40).players).toHaveLength(6);
     let g = newGame(4, 40);
     g = setStartingLife(g, 20);
@@ -120,5 +120,52 @@ describe('life tracker game', () => {
     expect(r.players.every((p) => p.life === 30)).toBe(true);
     expect(r.started).toBe(false);
     expect(r.past).toEqual([]);
+  });
+});
+
+describe('solo games and opposing commanders', () => {
+  it('a 1-player game, with any number of opposing commanders dealing commander damage', async () => {
+    const { addOpponent, removeOpponent, opponentKey } = await import('../src/lib/game');
+    let g = newGame(1, 40, 0);
+    expect(g.players).toHaveLength(1);
+    g = addOpponent(g, { name: 'Atraxa' }, 0);
+    g = addOpponent(g, { name: 'Atraxa' }, 10_000); // the same commander twice: two separate sources
+    g = startGame(g, 0);
+    expect(g.opponents).toHaveLength(2);
+    const [a1, a2] = g.opponents!;
+    g = changeCommanderDamage(g, g.players[0].id, opponentKey(a1), 0, 21, 0);
+    g = changeCommanderDamage(g, g.players[0].id, opponentKey(a2), 0, 3, 10_000);
+    expect(g.players[0].life).toBe(16);
+    expect(g.players[0].cmdDamage[opponentKey(a1)]).toBe(21);
+    expect(warnings(g.players[0])).toContain('21 commander damage');
+    g = removeOpponent(g, a2.uid, 20_000);
+    expect(g.opponents).toHaveLength(1);
+    expect(undo(g).opponents).toHaveLength(2);
+    expect(rematch(g, 0).opponents).toHaveLength(1);
+  });
+});
+
+describe('token counters and keywords', () => {
+  it('apply to the whole stack, split one off, and new tokens start a plain stack', async () => {
+    const { changeTokenCounter, toggleTokenKeyword, splitToken, isPlainToken } = await import('../src/lib/game');
+    let g = start(2);
+    const p = g.players[0].id;
+    g = addToken(g, p, 'Soldier', undefined, 0);
+    g = addToken(g, p, 'Soldier', undefined, 100);
+    g = addToken(g, p, 'Soldier', undefined, 200);
+    const id = g.players[0].tokens[0].id;
+    g = changeTokenCounter(g, p, id, '+1/+1', 2, 10_000);
+    g = toggleTokenKeyword(g, p, id, 'Flying', 20_000);
+    expect(g.players[0].tokens[0]).toMatchObject({ count: 3, counters: { '+1/+1': 2 }, keywords: ['Flying'] });
+    g = splitToken(g, p, id, 30_000);
+    expect(g.players[0].tokens.map((t) => t.count)).toEqual([2, 1]);
+    expect(g.players[0].tokens[1]).toMatchObject({ counters: { '+1/+1': 2 }, keywords: ['Flying'] });
+    // Change only the split-off one.
+    g = toggleTokenKeyword(g, p, g.players[0].tokens[1].id, 'flying', 40_000); // case-insensitive
+    g = changeTokenCounter(g, p, g.players[0].tokens[1].id, '+1/+1', -2, 50_000);
+    expect(isPlainToken(g.players[0].tokens[1])).toBe(true);
+    // A new Soldier joins the plain stack, not the one with counters.
+    g = addToken(g, p, 'Soldier', undefined, 60_000);
+    expect(g.players[0].tokens.map((t) => t.count)).toEqual([2, 2]);
   });
 });

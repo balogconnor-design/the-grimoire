@@ -9,7 +9,27 @@ export interface GameCommander {
   art?: string;
 }
 
-export interface Token { id: string; name: string; count: number; art?: string }
+/** A stack of identical tokens. Counters and keywords apply to every token in the stack. */
+export interface Token {
+  id: string;
+  name: string;
+  count: number;
+  art?: string;
+  /** e.g. { '+1/+1': 2, Shield: 1 } on each token of the stack. */
+  counters?: Record<string, number>;
+  /** e.g. ['Flying', 'Haste']. */
+  keywords?: string[];
+}
+
+/** An opposing commander in a 1-player game (there are no other players to take it from). */
+export interface Opponent {
+  /** Unique within the game (the same commander can be faced twice). */
+  uid: string;
+  name: string;
+  /** Scryfall card id, when picked from a deck or search. */
+  id?: string;
+  art?: string;
+}
 
 export type Background =
   | { kind: 'theme' }
@@ -38,6 +58,8 @@ export interface GameCore {
   players: Player[];
   monarch?: string;
   initiative?: string;
+  /** Opposing commanders that deal commander damage without being players (1-player games). */
+  opponents?: Opponent[];
 }
 
 export interface Game extends GameCore {
@@ -54,7 +76,8 @@ export interface Game extends GameCore {
   last?: { key: string; at: number };
 }
 
-export const MIN_PLAYERS = 2;
+/** 1 = solo: track your own life, counters and tokens (opponents' commanders can still deal damage). */
+export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 6;
 export const LETHAL_COMMANDER_DAMAGE = 21;
 export const LETHAL_POISON = 10;
@@ -66,6 +89,8 @@ export const HISTORY_LIMIT = 500;
 export const BUILT_IN_COUNTERS = ['poison', 'energy', 'experience', 'rad'] as const;
 export const COUNTER_LABELS: Record<string, string> = { poison: 'Poison', energy: 'Energy', experience: 'Experience', rad: 'Rad' };
 export const COMMON_TOKENS = ['Treasure', 'Clue', 'Food', 'Blood', 'Soldier', 'Zombie', 'Spirit', 'Goblin', 'Elf Warrior', 'Saproling', 'Thopter', 'Beast'];
+export const TOKEN_COUNTERS = ['+1/+1', '-1/-1'];
+export const TOKEN_KEYWORDS = ['Flying', 'Haste', 'Vigilance', 'Trample', 'Lifelink', 'Deathtouch', 'First strike', 'Double strike', 'Menace', 'Reach', 'Hexproof', 'Indestructible', 'Ward'];
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -81,7 +106,7 @@ export function newGame(players: number, startingLife: number, now = Date.now())
   };
 }
 
-const core = (g: Game): GameCore => ({ players: g.players, monarch: g.monarch, initiative: g.initiative });
+const core = (g: Game): GameCore => ({ players: g.players, monarch: g.monarch, initiative: g.initiative, opponents: g.opponents });
 
 /**
  * Apply an undoable change. `key` names the control (e.g. "life:<player>"): repeated changes with the
@@ -120,9 +145,12 @@ export const changeLife = (g: Game, playerId: string, delta: number, now?: numbe
 
 export const cmdKey = (sourcePlayerId: string, commanderIndex: number) => `${sourcePlayerId}:${commanderIndex}`;
 
-/** Commander damage also changes life by the same amount (negative delta heals both). */
+/**
+ * Commander damage also changes life by the same amount (negative delta heals both). The source is
+ * another player's commander (`sourceId` + index), or an opposing commander (`opp:<uid>`, index 0).
+ */
 export function changeCommanderDamage(g: Game, targetId: string, sourceId: string, commanderIndex: number, delta: number, now?: number): Game {
-  const key = cmdKey(sourceId, commanderIndex);
+  const key = sourceId.startsWith('opp:') ? sourceId : cmdKey(sourceId, commanderIndex);
   return act(g, `cmd:${targetId}:${key}`, (c) => mapPlayer(c, targetId, (p) => {
     const before = p.cmdDamage[key] ?? 0;
     const after = Math.max(0, before + delta);
@@ -167,7 +195,8 @@ export function addToken(g: Game, playerId: string, name: string, art?: string, 
   const n = name.trim();
   if (!n) return g;
   return act(g, `addtoken:${playerId}`, (c) => mapPlayer(c, playerId, (p) => {
-    const same = p.tokens.find((t) => t.name.toLowerCase() === n.toLowerCase() && (!art || t.art === art));
+    // Join a plain stack of the same token; a stack with counters or keywords stays as it is.
+    const same = p.tokens.find((t) => t.name.toLowerCase() === n.toLowerCase() && (!art || t.art === art) && isPlainToken(t));
     return same ? { ...p, tokens: p.tokens.map((t) => (t === same ? { ...t, count: t.count + 1 } : t)) } : { ...p, tokens: [...p.tokens, { id: uid(), name: n, count: 1, art }] };
   }), now);
 }
@@ -180,6 +209,59 @@ export function changeToken(g: Game, playerId: string, tokenId: string, delta: n
 
 export function removeToken(g: Game, playerId: string, tokenId: string, now?: number): Game {
   return act(g, `rmtoken:${playerId}:${tokenId}`, (c) => mapPlayer(c, playerId, (p) => ({ ...p, tokens: p.tokens.filter((t) => t.id !== tokenId) })), now);
+}
+
+export const isPlainToken = (t: Token) => !Object.values(t.counters ?? {}).some((n) => n > 0) && !(t.keywords ?? []).length;
+
+const mapToken = (c: GameCore, playerId: string, tokenId: string, fn: (t: Token) => Token) =>
+  mapPlayer(c, playerId, (p) => ({ ...p, tokens: p.tokens.map((t) => (t.id === tokenId ? fn(t) : t)) }));
+
+/** A counter on every token of a stack (0 removes it). */
+export function changeTokenCounter(g: Game, playerId: string, tokenId: string, counter: string, delta: number, now?: number): Game {
+  const name = counter.trim();
+  if (!name) return g;
+  return act(g, `tokcounter:${playerId}:${tokenId}:${name}`, (c) => mapToken(c, playerId, tokenId, (t) => {
+    const counters = { ...(t.counters ?? {}) };
+    const n = Math.max(0, (counters[name] ?? 0) + delta);
+    if (n) counters[name] = n; else delete counters[name];
+    return { ...t, counters };
+  }), now);
+}
+
+/** Give or take away a keyword on every token of a stack. */
+export function toggleTokenKeyword(g: Game, playerId: string, tokenId: string, keyword: string, now?: number): Game {
+  const kw = keyword.trim();
+  if (!kw) return g;
+  return act(g, `tokkw:${playerId}:${tokenId}:${kw}`, (c) => mapToken(c, playerId, tokenId, (t) => {
+    const has = (t.keywords ?? []).some((k) => k.toLowerCase() === kw.toLowerCase());
+    return { ...t, keywords: has ? (t.keywords ?? []).filter((k) => k.toLowerCase() !== kw.toLowerCase()) : [...(t.keywords ?? []), kw] };
+  }), now);
+}
+
+/** Take one token out of a stack into its own stack (same counters and keywords), to change it alone. */
+export function splitToken(g: Game, playerId: string, tokenId: string, now?: number): Game {
+  return act(g, `split:${playerId}:${tokenId}`, (c) => mapPlayer(c, playerId, (p) => {
+    const i = p.tokens.findIndex((t) => t.id === tokenId);
+    const t = p.tokens[i];
+    if (!t || t.count < 2) return p;
+    const tokens = [...p.tokens];
+    tokens.splice(i, 1, { ...t, count: t.count - 1 }, { ...t, id: uid(), count: 1 });
+    return { ...p, tokens };
+  }), now);
+}
+
+// ---------- Opposing commanders (1-player games) ----------
+
+export const opponentKey = (o: Opponent) => `opp:${o.uid}`;
+
+export function addOpponent(g: Game, o: Omit<Opponent, 'uid'>, now?: number): Game {
+  const name = o.name.trim();
+  if (!name) return g;
+  return act(g, 'addopp', (c) => ({ ...c, opponents: [...(c.opponents ?? []), { ...o, name, uid: uid() }] }), now);
+}
+
+export function removeOpponent(g: Game, opponentUid: string, now?: number): Game {
+  return act(g, `rmopp:${opponentUid}`, (c) => ({ ...c, opponents: (c.opponents ?? []).filter((o) => o.uid !== opponentUid) }), now);
 }
 
 /** Monarch / initiative: one holder at a time; giving it to the holder takes it away. */
@@ -241,6 +323,7 @@ export function rematch(g: Game, now = Date.now()): Game {
   return {
     ...newGame(g.players.length, g.startingLife, now),
     players: g.players.map((p) => ({ ...newPlayer(0, g.startingLife), id: p.id, name: p.name, commanders: p.commanders, background: p.background })),
+    opponents: g.opponents,
   };
 }
 

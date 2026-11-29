@@ -168,7 +168,7 @@ function LifeTracker() {
       <label className="settings-row">
         <span><b>Players</b><span className="muted small settings-help">How many players a new game starts with.</span></span>
         <select className="input input-sm" value={players} onChange={(e) => setSettings({ lifePlayers: Number(e.target.value) })} aria-label="Players">
-          {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+          {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? '1 (just me)' : n}</option>)}
         </select>
       </label>
     </>

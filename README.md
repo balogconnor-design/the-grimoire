@@ -243,7 +243,7 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   crosses back; crossings are tracked even while a type is off. Notifications (IndexedDB store `notifications`, DB version 7) are
   kept 90 days; the inbox marks read / unread, marks all read, deletes and clears, and opens the card. Settings → Notifications has
   **Check now** and, under Testing, buttons that simulate a crossing. Tested in `tests/alerts.test.ts` and e2e.
-- **Life tracker (Life in the top bar, `#/life`):** for one shared phone or tablet lying in the middle of the table. Setup: 2–6
+- **Life tracker (Life in the top bar, `#/life`):** for one shared phone or tablet lying in the middle of the table, or just your own (1 player: one panel; list your opponents' commanders, at setup or during the game, and each deals its own commander damage). Setup: 1–6
   players with names, starting life 20 / 30 / 40 or any number (defaults in Settings → Life tracker), commanders from your saved
   decks or a Scryfall search (two per player for partners or a background; stored by Scryfall ID, with the card's art on the
   panel), and **Who goes first?** to pick a random player. In a game, the whole screen is the table: each panel turns to face its
@@ -256,7 +256,7 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   back. At 21 from one commander a warning with an **Eliminate** button appears; players are never eliminated automatically.
   The tools also have **Counters** (Poison with a warning at 10, Energy, Experience, Rad, plus custom counters by name, and the
   game-wide Monarch and Initiative markers, held by one player at a time) and **Tokens** (quick-add Treasure, Clue, Food, Blood,
-  Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Non-zero
+  Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Each token stack can carry counters (+1/+1, −1/−1 or any name) and keywords (Flying, Haste… or any), on every token in it; **Split one off** separates a single token, and new tokens of that kind start a plain stack. Non-zero
   counters, the token count and markers show on the panel. **Background** picks each panel's look: theme colors, a solid color, a
   gradient, the commander's art (the default once a commander is set) or an uploaded picture. Pictures are shrunk to 1280 px and
   saved as JPEG in the IndexedDB `images` store (as bytes, since some WebKit builds can't store a Blob), shown dimmed with fixed

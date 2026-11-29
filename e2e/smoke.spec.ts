@@ -1353,6 +1353,48 @@ test('watchlist alerts: targets, a real check, simulated crossings, the bell and
   expect(errors).toEqual([]);
 });
 
+test('life tracker: solo game with opponents\' commanders, and counters and keywords on tokens', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.goto('/#/life');
+  await page.getByRole('radio', { name: '1', exact: true }).click();
+  await page.getByLabel('Player name').fill('Me');
+  // Two opposing commanders by name (no search needed).
+  for (const n of ['Atraxa', 'Edgar Markov']) {
+    await page.getByLabel("Opponent's commander").fill(n);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+  }
+  await expect(page.locator('.life-opponents li')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: '🎲 Who goes first?' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.locator('.life-panel')).toHaveCount(1);
+
+  // Commander damage from each opponent, and one more added during the game.
+  await page.getByRole('button', { name: 'Me: commander damage and tax' }).click();
+  const tools = page.getByRole('dialog', { name: 'Me: tools' });
+  for (let i = 0; i < 3; i++) await tools.getByRole('button', { name: 'Edgar Markov plus 1' }).click();
+  await tools.getByLabel("Opponent's commander").fill('Krenko');
+  await tools.getByRole('button', { name: 'Add', exact: true }).click();
+  await tools.getByRole('button', { name: 'Krenko plus 1' }).click();
+  await expect(page.locator('.life-panel .life-total')).toHaveText('36');
+
+  // A token stack with a +1/+1 counter and Flying; split one off.
+  await tools.getByRole('tab', { name: 'Tokens' }).click();
+  await tools.getByRole('button', { name: '+ Soldier' }).click();
+  await tools.getByRole('button', { name: '+ Soldier' }).click();
+  await tools.getByRole('button', { name: 'Counters & keywords' }).click();
+  await tools.getByRole('button', { name: '+1/+1 counters plus 1' }).click();
+  await tools.getByRole('button', { name: 'Flying', exact: true }).click();
+  await expect(tools.locator('.life-token-more').first()).toContainText('+1/+1 · Flying');
+  await tools.getByRole('button', { name: 'Split one off' }).click();
+  await expect(tools.locator('.life-token')).toHaveCount(2);
+  // A new Soldier starts its own plain stack.
+  await tools.getByRole('button', { name: '+ Soldier' }).click();
+  await expect(tools.locator('.life-token')).toHaveCount(3);
+  await page.screenshot({ path: 'test-results/life-token-extras.png' });
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
