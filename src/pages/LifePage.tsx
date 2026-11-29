@@ -7,7 +7,7 @@ import {
 import { navigate } from '../lib/router';
 import { cardImage, commanderEntry } from '../lib/rules';
 import { searchCards } from '../lib/scryfall';
-import { getSettings, loadSavedGame, saveGame, useDecks } from '../lib/store';
+import { getSettings, loadSavedGame, pruneImages, saveGame, useDecks } from '../lib/store';
 import type { Card } from '../types';
 
 /**
@@ -25,9 +25,15 @@ export function LifePage() {
     return () => { live = false; };
   }, []);
 
+  // Uploaded backgrounds no game uses any more are deleted once the game that dropped them is saved.
+  const imageKey = useRef<string | null>(null);
   const update = (g: Game | null) => {
     setGame(g);
-    void saveGame(g).catch(() => undefined);
+    const ids = imageIds(g);
+    const key = ids.join(',');
+    const changed = imageKey.current !== null && imageKey.current !== key;
+    imageKey.current = key;
+    void saveGame(g).then(() => { if (changed) return pruneImages(new Set(ids)); }).catch(() => undefined);
   };
 
   if (game === undefined) return <div className="life-page muted">Loading…</div>;
@@ -39,7 +45,7 @@ export function LifePage() {
           You have a game {saved.started ? 'in progress' : 'being set up'} with {saved.players.map((p) => p.name).join(', ')}.
         </p>
         <div className="life-choose-actions">
-          <button className="btn btn-primary" onClick={() => { setGame(saved); setSaved(null); }}>Resume game</button>
+          <button className="btn btn-primary" onClick={() => { imageKey.current = imageIds(saved).join(','); setGame(saved); setSaved(null); }}>Resume game</button>
           <button className="btn" onClick={() => { setSaved(null); update(fresh()); }}>New game</button>
         </div>
       </div>
@@ -49,6 +55,8 @@ export function LifePage() {
   if (game.started) return <LifeTable game={game} onChange={update} onNewGame={() => update(fresh())} onExit={() => navigate('/')} />;
   return <Setup game={game} onChange={update} />;
 }
+
+const imageIds = (g: Game | null) => (g?.players ?? []).flatMap((p) => (p.background?.kind === 'image' ? [p.background.imageId] : [])).sort();
 
 function fresh(): Game {
   const s = getSettings();

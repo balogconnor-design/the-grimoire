@@ -1,16 +1,32 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import {
   addCounter, addToken, BUILT_IN_COUNTERS, changeCasts, changeCommanderDamage, changeCounter, changeToken, cmdKey, commanderTax,
-  COMMON_TOKENS, COUNTER_LABELS, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON, removeCounter, removeToken, setEliminated, toggleMarker,
-  type Game, type Player,
+  COMMON_TOKENS, COUNTER_LABELS, LETHAL_COMMANDER_DAMAGE, LETHAL_POISON, removeCounter, removeToken, setBackground, setEliminated,
+  toggleMarker, type Background, type Game, type Player,
 } from '../lib/game';
 import { cardImage } from '../lib/rules';
+import { loadPhoto, scaled } from '../lib/scan/ocr';
 import { searchCards } from '../lib/scryfall';
+import { putImage } from '../lib/store';
 import type { Card } from '../types';
 
 type Apply = (fn: (g: Game) => Game) => void;
-export type ToolTab = 'damage' | 'counters' | 'tokens';
-const TAB_LABELS: Record<ToolTab, string> = { damage: 'Commander', counters: 'Counters', tokens: 'Tokens' };
+export type ToolTab = 'damage' | 'counters' | 'tokens' | 'look';
+const TAB_LABELS: Record<ToolTab, string> = { damage: 'Commander', counters: 'Counters', tokens: 'Tokens', look: 'Background' };
+
+/** The background a panel shows: the saved choice, else the commander's art, else the theme. */
+export const panelBackground = (p: Player): Background => p.background ?? (p.commanders[0]?.art ? { kind: 'art' } : { kind: 'theme' });
+
+/** Uploaded backgrounds are shrunk to this longest side and saved as JPEG, so a phone photo stays small. */
+const IMAGE_MAX_SIDE = 1280;
+const IMAGE_QUALITY = 0.8;
+
+async function compressImage(file: Blob): Promise<Blob> {
+  const { canvas } = scaled(await loadPhoto(file), IMAGE_MAX_SIDE);
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', IMAGE_QUALITY));
+  if (!blob) throw new Error('Could not read that image.');
+  return blob;
+}
 const counterLabel = (k: string) => COUNTER_LABELS[k] ?? k;
 
 /** Small −/value/+ control used throughout the panel tools. */
@@ -75,6 +91,7 @@ export function PlayerTools({ game, player: p, apply }: { game: Game; player: Pl
             {open === 'damage' && <DamageTab game={game} player={p} apply={apply} />}
             {open === 'counters' && <CountersTab game={game} player={p} apply={apply} />}
             {open === 'tokens' && <TokensTab player={p} apply={apply} />}
+            {open === 'look' && <BackgroundTab player={p} apply={apply} />}
           </div>
         </div>
       )}
@@ -209,6 +226,63 @@ function TokensTab({ player: p, apply }: { player: Player; apply: Apply }) {
           })}
         </div>
       )}
+    </>
+  );
+}
+
+function BackgroundTab({ player: p, apply }: { player: Player; apply: Apply }) {
+  const bg = panelBackground(p);
+  const art = p.commanders[0]?.art;
+  const [status, setStatus] = useState('');
+  const set = (b: Background) => apply((g) => setBackground(g, p.id, b));
+  const color = bg.kind === 'color' ? bg.color : '#3a2a6a';
+  const from = bg.kind === 'gradient' ? bg.from : '#3a2a6a';
+  const to = bg.kind === 'gradient' ? bg.to : '#0e6b6b';
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setStatus('Preparing the image…');
+    try {
+      const imageId = await putImage(await compressImage(file));
+      set({ kind: 'image', imageId });
+      setStatus('');
+    } catch {
+      setStatus("That image couldn't be used. Try a JPEG or PNG photo.");
+    }
+  };
+
+  const option = (kind: Background['kind'], label: string, onPick: () => void, disabled = false, extra?: ReactNode) => (
+    <div className="life-bg-option">
+      <label className="radio">
+        <input type="radio" name={`bg-${p.id}`} checked={bg.kind === kind} disabled={disabled} onChange={onPick} />
+        {label}
+      </label>
+      {extra}
+    </div>
+  );
+
+  return (
+    <>
+      <h4>Panel background</h4>
+      <p className="life-tools-note">Pictures are dimmed so the life total stays easy to read.</p>
+      {option('theme', 'Theme colors', () => set({ kind: 'theme' }))}
+      {option('color', 'Solid color', () => set({ kind: 'color', color }), false,
+        <input type="color" value={color} aria-label="Background color" onChange={(e) => set({ kind: 'color', color: e.target.value })} />)}
+      {option('gradient', 'Gradient', () => set({ kind: 'gradient', from, to }), false, (
+        <span className="life-bg-pair">
+          <input type="color" value={from} aria-label="Gradient start color" onChange={(e) => set({ kind: 'gradient', from: e.target.value, to })} />
+          <input type="color" value={to} aria-label="Gradient end color" onChange={(e) => set({ kind: 'gradient', from, to: e.target.value })} />
+        </span>
+      ))}
+      {option('art', art ? "Commander's art" : "Commander's art (pick a commander first)", () => set({ kind: 'art' }), !art)}
+      {option('image', 'Your own picture', () => undefined, bg.kind !== 'image', (
+        <label className="btn btn-sm life-upload">
+          {bg.kind === 'image' ? 'Choose another…' : 'Upload a picture…'}
+          <input type="file" accept="image/*" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} aria-label="Upload a background picture" />
+        </label>
+      ))}
+      {status && <p className="life-tools-note" role="status">{status}</p>}
+      <p className="life-tools-note">Your picture is shrunk and saved only on this device.</p>
     </>
   );
 }
