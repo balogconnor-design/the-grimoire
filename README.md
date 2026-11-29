@@ -83,6 +83,9 @@ calls Scryfall directly and saves everything in that browser, as in the other ve
   newer version opens elsewhere and needs to upgrade, an older tab closes its connection, stops saving and shows "updated in
   another tab" with Reload (`DataSafety.tsx`). A tab that has to wait shows "Waiting for another tab" and continues once the other
   closes. Tested in `tests/db-upgrade.test.ts`.
+- **Crash screen:** `src/components/ErrorBoundary.tsx`. `App.tsx` wraps each page in one, keyed by path, so a crash shows
+  "Something went wrong" with Reload and Copy error details while the header keeps working, and moving to another page clears it.
+  `main.tsx` wraps the whole app in another as a last resort. `#/crash-test` throws on purpose to check it (e2e test in `smoke.spec.ts`).
 - **Icons:** `public/icons/` is made from `src/assets/grimoire-logo.png` by
   `powershell -ExecutionPolicy Bypass -File scripts/make-icons.ps1`. Re-run it after changing the logo. The logo is 192×192, so the
   512px icons are enlarged; a 512px-or-larger logo would make them sharp.

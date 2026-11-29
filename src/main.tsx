@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ToastProvider } from './components/Toast';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadAll } from './lib/store';
 import { loadSymbology } from './lib/scryfall';
 import { autoRefreshCollection, backfillLedger } from './lib/collection';
@@ -24,8 +25,11 @@ if (__PREVIEW_CONSOLE__) void import('eruda').then(({ default: eruda }) => eruda
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
+    {/* Last resort for crashes outside a page (header, banners); pages have their own in App.tsx. */}
+    <ErrorBoundary>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

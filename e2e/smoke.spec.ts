@@ -1077,6 +1077,19 @@ test('help page opens from the top bar and shows the version', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('a page that crashes shows a Reload screen, and the rest of the app keeps working', async ({ page }) => {
+  // No watchErrors: the crash test page throws and logs on purpose.
+  await open(page, '/#/crash-test');
+  const crash = page.locator('.crash-screen');
+  await expect(crash).toContainText('Something went wrong');
+  await expect(crash).toContainText('thrown on purpose');
+  await expect(crash.getByRole('button', { name: 'Reload' })).toBeVisible();
+  // The header still works, and moving to another page clears the crash screen.
+  await page.locator('.main-nav').getByRole('button', { name: 'Collection' }).click();
+  await expect(crash).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/collection/);
+});
+
 test('deck history: changelog, snapshots, compare and restore', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await open(page);
