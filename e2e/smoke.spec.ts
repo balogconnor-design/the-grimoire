@@ -1183,6 +1183,47 @@ test('life tracker: commander damage takes life and warns at 21, eliminate, comm
   expect(errors).toEqual([]);
 });
 
+test('life tracker: counters with the poison warning, custom counters, tokens with art, monarch and initiative', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.route('https://api.scryfall.com/cards/search?**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ object: 'list', total_cards: 1, has_more: false, data: [{ ...SOL_RING, id: 'dragon-token', name: 'Dragon', type_line: 'Token Creature — Dragon' }] }),
+  }));
+  await startLifeGame(page, ['Ana', 'Bo']);
+  const ana = page.locator('.life-panel', { hasText: 'Ana' });
+  const bo = page.locator('.life-panel', { hasText: 'Bo' });
+
+  await page.getByRole('button', { name: 'Ana: counters' }).click();
+  const tools = page.getByRole('dialog', { name: 'Ana: tools' });
+  for (let i = 0; i < 10; i++) await tools.getByRole('button', { name: 'Poison plus 1' }).click();
+  await tools.getByLabel('Custom counter name').fill('Lore');
+  await tools.getByRole('button', { name: 'Add', exact: true }).click();
+  await tools.getByRole('button', { name: 'Lore plus 1' }).click();
+  await tools.getByRole('button', { name: 'Take monarch' }).click();
+
+  await tools.getByRole('tab', { name: 'Tokens' }).click();
+  await tools.getByRole('button', { name: '+ Treasure' }).click();
+  await tools.getByRole('button', { name: '+ Treasure' }).click();
+  await tools.getByLabel('Custom token name').fill('Dragon');
+  await tools.getByRole('button', { name: 'Find art' }).click();
+  await tools.locator('.life-token-result').first().click();
+  await expect(tools.locator('.life-token-art')).toHaveCount(1);
+  await tools.getByRole('button', { name: 'Close' }).click();
+
+  await expect(ana.locator('.life-warn')).toContainText('10 poison');
+  await expect(ana.getByRole('button', { name: 'Ana: counters' })).toContainText('Poison 10 · Lore 1');
+  await expect(ana.getByRole('button', { name: 'Ana: tokens' })).toHaveText('3 tokens');
+  await expect(ana).toContainText('👑 Monarch');
+
+  // Bo takes the monarch from Ana.
+  await page.getByRole('button', { name: 'Bo: counters' }).click();
+  await page.getByRole('dialog', { name: 'Bo: tools' }).getByRole('button', { name: 'Take monarch' }).click();
+  await page.getByRole('dialog', { name: 'Bo: tools' }).getByRole('button', { name: 'Close' }).click();
+  await expect(bo).toContainText('👑 Monarch');
+  await expect(ana).not.toContainText('👑 Monarch');
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

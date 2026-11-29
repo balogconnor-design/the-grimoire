@@ -1517,3 +1517,17 @@ button.alert-row:hover { background: var(--panel-2); }
 .life-step-btn { height: 40px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--panel-2); font-size: 1.3rem; padding: 0; }
 .life-step-value { text-align: center; font-size: 1.2rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .life-tax { font-size: var(--fs-tiny); font-weight: 500; color: var(--muted); }
+.life-tools-tabs { flex: 1; display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.life-tools-tabs .seg { padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); font-size: var(--fs-small); }
+.life-tools-tabs .seg.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.life-tools-head b { flex: 0 1 auto; max-width: 30%; }
+.life-row-remove { display: flex; align-items: center; gap: 6px; }
+.life-row-remove .life-stepper { flex: 1; min-width: 0; }
+.life-add-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.life-add-row input { flex: 1 1 140px; min-width: 0; }
+.life-quick-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+.life-quick-tokens .chip { min-height: 34px; }
+.life-token-art { width: 44px; height: 32px; object-fit: cover; border-radius: 4px; flex: none; }
+.life-token-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.life-token-result { display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); font-size: var(--fs-tiny); text-align: left; }
+.life-token-result img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
