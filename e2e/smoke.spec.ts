@@ -1095,7 +1095,7 @@ test('settings: themes and custom colors apply everywhere and survive a reload, 
 
   // Default format for new decks.
   await page.getByLabel('Default format').selectOption('modern');
-  await page.locator('.main-nav').getByRole('button', { name: 'Search & Decks' }).click();
+  await page.locator('.main-nav').getByRole('button', { name: /Decks$/ }).click(); // "Decks" on phones
   await page.getByRole('button', { name: '+ New deck' }).first().click();
   await expect(page.locator('.new-deck-form select')).toHaveValue('modern');
   expect(errors).toEqual([]);

@@ -31,7 +31,7 @@ export function App() {
           <span className="brand-name">The Grimoire</span>
         </button>
         <nav className="main-nav" aria-label="Main">
-          <button className={`nav-link ${section === 'home' || section === 'deck' ? 'on' : ''}`} onClick={() => navigate('/')}>Search & Decks</button>
+          <button className={`nav-link ${section === 'home' || section === 'deck' ? 'on' : ''}`} onClick={() => navigate('/')}><span className="nav-long">Search &amp; </span>Decks</button>
           <button className={`nav-link ${section === 'collection' ? 'on' : ''}`} onClick={() => navigate('/collection')}>Collection</button>
           <button className={`nav-link ${section === 'life' ? 'on' : ''}`} onClick={() => navigate('/life')}>Life</button>
         </nav>
