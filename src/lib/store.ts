@@ -135,6 +135,30 @@ export interface Table<T extends Row> {
 
 const tables = new Map<StoreName, Table<Row>>();
 
+// ---------- Other tabs ----------
+
+/**
+ * Each tab keeps its own copy of the data in memory. After a save, a tab names the stores it changed
+ * on this channel, and every other open tab reloads them, so a tab never edits (and saves over)
+ * an out-of-date copy.
+ */
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('grimoire-data') : null;
+/** Per table: reload after another tab saved; begin/end bracket this tab's own writes to it. */
+const reloaders = new Map<StoreName, { reload: () => void; begin: () => void; end: () => void }>();
+
+function announce(stores: StoreName[]) {
+  if (!stores.length) return;
+  try { channel?.postMessage({ stores }); } catch { /* channel closed */ }
+}
+
+channel?.addEventListener('message', (e: MessageEvent<{ stores?: unknown }>) => {
+  const stores = Array.isArray(e.data?.stores) ? (e.data.stores as StoreName[]) : [];
+  for (const s of stores) {
+    if (s === 'meta') { if (!settingsWriting) void loadSettings().catch(() => undefined); }
+    else reloaders.get(s)?.reload();
+  }
+});
+
 function createTable<T extends Row>(name: StoreName, sort: (a: T, b: T) => number): Table<T> {
   let rows: T[] = [];
   let loaded = false;
@@ -154,14 +178,37 @@ function createTable<T extends Row>(name: StoreName, sort: (a: T, b: T) => numbe
    * table is reloaded from the database, the error is reported to the UI, and the promise rejects.
    */
   const guarded = async (write: () => Promise<void>) => {
+    const hooks = reloaders.get(name)!;
+    hooks.begin();
     try {
       await write();
+      announce([name]);
     } catch (e) {
       await t.load().catch(() => undefined);
       reportSaveError(e);
       throw e;
+    } finally {
+      hooks.end();
     }
   };
+
+  // Another tab saved to this store. Reload it, but never over this tab's own unsaved (optimistic)
+  // rows: while a write is in flight, or if one started during the read, reload once it's done.
+  let writing = 0;
+  let started = 0;
+  let stale = false;
+  const reloadFromOtherTab = async () => {
+    if (writing) { stale = true; return; }
+    const before = started;
+    const next = (await (await db()).getAll(name)) as T[];
+    if (started !== before || writing) { stale = true; return; }
+    set(next);
+  };
+  reloaders.set(name, {
+    reload: () => void reloadFromOtherTab().catch(() => undefined),
+    begin: () => { writing++; started++; },
+    end: () => { writing--; if (!writing && stale) { stale = false; void reloadFromOtherTab().catch(() => undefined); } },
+  });
 
   const t: Table<T> = {
     name,
@@ -275,15 +322,21 @@ export function getSettings() {
   return settings;
 }
 
+/** Settings saves in flight (a reload from another tab waits for them, so it can't undo this tab's change). */
+let settingsWriting = 0;
+
 export function setSettings(patch: Partial<Settings>) {
   emitSettings({ ...settings, ...patch });
   const value = settings;
+  settingsWriting++;
   db()
     .then((d) => d.put('meta', { key: 'settings', value }))
+    .then(() => announce(['meta']))
     .catch(async (e) => {
       await loadSettings().catch(() => undefined);
       reportSaveError(e);
-    });
+    })
+    .finally(() => { settingsWriting--; });
 }
 
 export async function replaceSettings(next: Partial<Settings>) {
@@ -346,6 +399,8 @@ export async function transact<R>(stores: StoreName[], fn: (tx: Tx) => Promise<R
   const track = (p: Promise<unknown>) => { pending.push(p); p.catch(() => undefined); };
 
   let tx: RWTx | undefined;
+  const hooks = stores.map((s) => reloaders.get(s)).filter((h) => h != null);
+  hooks.forEach((h) => h.begin());
   try {
     const t = (tx = (await db()).transaction(stores, 'readwrite') as unknown as RWTx);
     const store = (s: StoreName) => t.objectStore(s);
@@ -388,6 +443,7 @@ export async function transact<R>(stores: StoreName[], fn: (tx: Tx) => Promise<R
     await t.done;
     for (const [s, c] of changes) tables.get(s)?.applyCommitted(c);
     if (newSettings) emitSettings(newSettings);
+    announce([...changes.keys(), ...(newSettings ? (['meta'] as const) : [])]);
     return result;
   } catch (e) {
     try { tx?.abort(); } catch { /* already finished */ }
@@ -395,6 +451,8 @@ export async function transact<R>(stores: StoreName[], fn: (tx: Tx) => Promise<R
     await Promise.all(stores.map((s) => (s === 'meta' ? loadSettings() : tables.get(s)?.load())?.catch(() => undefined)));
     reportSaveError(e);
     throw e;
+  } finally {
+    hooks.forEach((h) => h.end());
   }
 }
 

@@ -86,6 +86,9 @@ calls Scryfall directly and saves everything in that browser, as in the other ve
 - **Scryfall rate limits:** every Scryfall request goes through one queue in `src/lib/scryfall.ts`, at most about 9 a second. If
   Scryfall still answers 429 (too many requests), the request is retried once after its `Retry-After` wait (1 second if it gives
   none), and the queue waits too. A wait over 30 seconds fails straight away instead. Tested in `tests/scryfall-retry.test.ts`.
+- **Several open tabs:** each tab keeps its own copy of the data in memory. After a save, `store.ts` names the changed stores on
+  a `BroadcastChannel` ("grimoire-data") and every other tab reloads them, so no tab edits and saves over an out-of-date copy. A
+  reload waits until the tab's own save in flight is done, so it never undoes it. Tested in `tests/tab-sync.test.ts` and e2e.
 - **Crash screen:** `src/components/ErrorBoundary.tsx`. `App.tsx` wraps each page in one, keyed by path, so a crash shows
   "Something went wrong" with Reload and Copy error details while the header keeps working, and moving to another page clears it.
   `main.tsx` wraps the whole app in another as a last resort. `#/crash-test` throws on purpose to check it (e2e test in `smoke.spec.ts`).

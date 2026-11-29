@@ -1077,6 +1077,17 @@ test('help page opens from the top bar and shows the version', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('a deck saved in one tab appears in another open tab without reloading', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  await createDeck(page, 'Seen In Both Tabs');
+  await expect(other.getByText('Seen In Both Tabs').first()).toBeVisible();
+  await other.close();
+  expect(errors).toEqual([]);
+});
+
 test('a page that crashes shows a Reload screen, and the rest of the app keeps working', async ({ page }) => {
   // No watchErrors: the crash test page throws and logs on purpose.
   await open(page, '/#/crash-test');
