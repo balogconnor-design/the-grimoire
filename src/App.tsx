@@ -11,7 +11,7 @@ import { navigate, parseRoute, usePath } from './lib/router';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { DataSafety } from './components/DataSafety';
 import { CrashTest, ErrorBoundary } from './components/ErrorBoundary';
-import { isPortable } from './lib/device';
+import { isNativeApp, isPortable } from './lib/device';
 import logoUrl from './assets/grimoire-logo.png';
 
 export function App() {
@@ -56,7 +56,8 @@ export function App() {
       </main>
       {/* The portable launcher already works offline, so it skips the service worker (which would
           otherwise keep serving the old app after the portable app folder is replaced). */}
-      {!isPortable() && <UpdatePrompt />}
+      {/* The Android app updates through new APKs (see lib/updates.ts), so it skips the service worker too. */}
+      {!isPortable() && !isNativeApp() && <UpdatePrompt />}
       {section === 'home' && (
       <footer className="app-footer muted small">
         <p className="footer-data">Your decks and collection are saved only in this browser on this device. Use <strong>Collection → Export &amp; backup</strong> to keep a copy or move them elsewhere. <button className="link-btn" onClick={() => navigate('/help')}>Help &amp; about</button></p>

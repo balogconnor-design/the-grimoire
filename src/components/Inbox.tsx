@@ -7,7 +7,7 @@ import { getCollection } from '../lib/scryfall';
 import { notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
 import type { AlertKind, AppNotification, Card } from '../types';
 
-const KIND_LABEL: Record<AlertKind, string> = { below: '▼ Price at or below your target', above: '▲ Price at or above your target', printing: '★ New printing' };
+const KIND_LABEL: Record<AlertKind, string> = { below: '▼ Price at or below your target', above: '▲ Price at or above your target', printing: '★ New printing', update: '⬆ Update available' };
 
 /** The global alert switches. Settings → Notifications and the watchlist both show this, on the same settings. */
 export function AlertToggles({ compact }: { compact?: boolean }) {
@@ -33,6 +33,7 @@ export function AlertToggles({ compact }: { compact?: boolean }) {
 }
 
 function detail(n: AppNotification) {
+  if (n.kind === 'update') return n.notes ? n.notes.split('\n').find((l) => l.trim())?.replace(/^[#*\-\s]+/, '') ?? 'See what\'s new' : 'Download it from the release page';
   if (n.kind === 'printing') return `${n.setName ?? 'New set'}${n.setCode ? ` (${n.setCode.toUpperCase()})` : ''}`;
   const was = n.oldPrice != null && n.oldPrice !== n.newPrice ? `${formatUSD(n.oldPrice)} → ` : '';
   return `${was}${formatUSD(n.newPrice)} · target ${formatUSD(n.target)}`;
@@ -63,6 +64,8 @@ function InboxModal({ onClose }: { onClose: () => void }) {
 
   const openCard = async (n: AppNotification) => {
     if (!n.read) setRead(n, true);
+    // An update opens its release page (in the browser, outside the app) to download the new APK.
+    if (n.kind === 'update') { if (n.url) window.open(n.url, '_blank', 'noopener'); return; }
     const watched = watchT.all().find((w) => w.card.id === n.cardId)?.card;
     if (watched) { setViewing(watched); return; }
     try {

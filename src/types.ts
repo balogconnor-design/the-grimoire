@@ -223,7 +223,8 @@ export interface WatchItem {
   updatedAt: number;
 }
 
-export type AlertKind = 'below' | 'above' | 'printing';
+/** 'update': a newer Android app release (lib/updates.ts). */
+export type AlertKind = 'below' | 'above' | 'printing' | 'update';
 
 /** One item in the notification inbox. */
 export interface AppNotification {
@@ -240,6 +241,10 @@ export interface AppNotification {
   target?: number;
   setName?: string;
   setCode?: string;
+  /** 'update': the new version, its release page and notes. */
+  version?: string;
+  url?: string;
+  notes?: string;
   read: boolean;
   createdAt: number;
   updatedAt: number;

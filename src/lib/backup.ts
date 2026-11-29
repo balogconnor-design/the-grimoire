@@ -6,7 +6,7 @@ import {
   allImages, collectionT, decksT, DEFAULT_SETTINGS, getSettings, globalTagsT, loadSavedGame, notificationsT, ownedDecksT, pricesT, salesT, searchesT, setSettings,
   snapshotsT, transact, watchT, type Settings, type StoreName,
 } from './store';
-import { prefersShareSheet } from './device';
+import { isNativeApp, prefersShareSheet } from './device';
 
 export type SaveResult = 'downloaded' | 'shared' | 'cancelled';
 
@@ -17,6 +17,8 @@ export type SaveResult = 'downloaded' | 'shared' | 'cancelled';
  * needs the user's tap, so nothing may be awaited before calling this.
  */
 export async function download(filename: string, text: string, type = 'text/plain'): Promise<SaveResult> {
+  // The Android app's WebView can't download files: write it to the app's cache, then offer the share sheet.
+  if (isNativeApp()) return saveInApp(filename, text);
   if (prefersShareSheet()) {
     const file = new File([text], filename, { type });
     if (navigator.canShare?.({ files: [file] })) {
@@ -38,6 +40,18 @@ export async function download(filename: string, text: string, type = 'text/plai
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return 'downloaded';
+}
+
+async function saveInApp(filename: string, text: string): Promise<SaveResult> {
+  const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
+  const { uri } = await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+  try {
+    await Share.share({ title: filename, files: [uri] });
+    return 'shared';
+  } catch (err) {
+    if (/cancel/i.test((err as Error).message ?? '')) return 'cancelled';
+    throw err;
+  }
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -234,7 +248,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TX_KINDS: TxKind[] = ['bought', 'received', 'sold', 'traded'];
-const ALERT_KINDS: AlertKind[] = ['below', 'above', 'printing'];
+const ALERT_KINDS: AlertKind[] = ['below', 'above', 'printing', 'update'];
 
 /** A stored card snapshot needs at least id, name, set and collector number. */
 export function isValidCard(c: unknown): c is Card {

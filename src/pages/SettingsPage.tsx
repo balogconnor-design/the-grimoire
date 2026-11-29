@@ -4,6 +4,8 @@ import { ScryfallTagsModal } from '../components/ScryfallTagSettings';
 import { FORMATS } from '../lib/formats';
 import { AlertToggles } from '../components/Inbox';
 import { CHECK_EVERY, KEEP_NOTIFICATIONS_DAYS, runAlertCheck, simulateCrossing } from '../lib/alerts';
+import { isNativeApp } from '../lib/device';
+import { checkForUpdate, RELEASES_PAGE } from '../lib/updates';
 import { setSettings, useSettings, type Settings } from '../lib/store';
 import { COLOR_LABELS, contrastChecks, resolveTheme, THEME_PRESETS, type ThemeColors } from '../lib/themes';
 
@@ -18,6 +20,7 @@ const SECTIONS: { id: string; title: string; Body: () => ReactNode }[] = [
   { id: 'collection', title: 'Collection', Body: Collection },
   { id: 'life', title: 'Life tracker', Body: LifeTracker },
   { id: 'notifications', title: 'Notifications', Body: Notifications },
+  { id: 'updates', title: 'Updates', Body: Updates },
   { id: 'data-sources', title: 'Card data', Body: DataSources },
   { id: 'backup', title: 'Backup', Body: Backup },
 ];
@@ -211,6 +214,44 @@ function Notifications() {
           <button className="btn btn-sm" onClick={() => void simulate('above')}>Simulate a rise to target</button>
         </div>
       </details>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </>
+  );
+}
+
+// ---------- Updates ----------
+
+function Updates() {
+  const settings = useSettings();
+  const [msg, setMsg] = useState('');
+  const native = isNativeApp();
+  const check = async () => {
+    setMsg('Checking…');
+    try {
+      const v = await checkForUpdate({ force: true });
+      setMsg(v ? `Version ${v} is available. Open 🔔 for the download.` : `You have the latest version (${__APP_VERSION__}).`);
+    } catch {
+      setMsg("Couldn't reach GitHub. Try again when you're online.");
+    }
+  };
+  if (!native) {
+    return (
+      <p className="muted small">
+        You're on the website, version {__APP_VERSION__}. It updates itself: when a new version is out, a bar offers <b>Reload</b>.
+        The Android app is on the <a href={RELEASES_PAGE} target="_blank" rel="noopener">releases page</a>.
+      </p>
+    );
+  }
+  return (
+    <>
+      <label className="settings-row settings-toggle">
+        <input type="checkbox" checked={settings.checkUpdates !== false} onChange={(e) => setSettings({ checkUpdates: e.target.checked })} />
+        <span><b>Check for new versions</b><span className="muted small settings-help">Once a day, the app asks GitHub for the latest release and tells you in 🔔 when there's a newer one.</span></span>
+      </label>
+      <div className="settings-row">
+        <span><b>Version {__APP_VERSION__}</b><span className="muted small settings-help">To update, download the new APK and install it over this one. Your data stays.</span></span>
+        <button className="btn btn-sm" onClick={() => void check()}>Check now</button>
+      </div>
       {msg && <p className="small" role="status">{msg}</p>}
     </>
   );

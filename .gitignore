@@ -7,3 +7,8 @@ Portable Build
 # Playwright
 test-results
 playwright-report
+
+# Android signing keys: never in the repo (kept by the owner, and in GitHub secrets)
+*.p12
+*.jks
+*.keystore
