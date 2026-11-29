@@ -34,6 +34,13 @@ public class ApkUpdaterPlugin extends Plugin {
 
     private static final String ALLOWED_HOST = "github.com";
 
+    /** A downloaded APK is only needed until the installer has it: remove it the next time the app starts. */
+    @Override
+    public void load() {
+        File apk = new File(new File(getContext().getCacheDir(), "updates"), "update.apk");
+        if (apk.exists()) apk.delete();
+    }
+
     /** Whether Android lets this app open the installer (Android 8+ asks once per app). */
     @PluginMethod
     public void canInstall(PluginCall call) {
