@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collectionT, decksT, useSettings, useSettingsLoaded, watchT } from '../lib/store';
+import { collectionT, decksT, REPLACED_MESSAGE, useDbStatus, useSettings, useSettingsLoaded, watchT } from '../lib/store';
 import {
   backupReminder, backupSnoozedUntil, dismissIosHint, iosHintDismissed, isIOSBrowserTab, requestPersistentStorage, snoozeBackupReminder,
 } from '../lib/device';
@@ -34,9 +34,28 @@ export function DataSafety() {
   }, [hasData]);
 
   const reminder = loaded ? backupReminder({ hasData, lastBackupAt, snoozedUntil, now: Date.now() }) : null;
+  const dbStatus = useDbStatus();
 
   let banner = null;
-  if (loaded && iosHint) {
+  if (dbStatus === 'replaced') {
+    banner = (
+      <div className="banner global-banner" role="alert">
+        <span><b>{REPLACED_MESSAGE}</b> Changes made here from now on can't be saved.</span>
+        <span className="banner-actions">
+          <button className="btn btn-sm btn-primary" onClick={() => window.location.reload()}>Reload</button>
+        </span>
+      </div>
+    );
+  } else if (dbStatus === 'blocked') {
+    banner = (
+      <div className="banner global-banner" role="alert">
+        <span>
+          <b>Waiting for another tab.</b> An older version of The Grimoire is still open in another tab or window. Close or
+          reload it, and this one will finish loading.
+        </span>
+      </div>
+    );
+  } else if (loaded && iosHint) {
     const close = () => { dismissIosHint(); setIosHint(false); };
     banner = (
       <div className="banner global-banner" role="note">
