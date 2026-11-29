@@ -462,7 +462,7 @@ export function spentOn(sales: SaleRecord[]) {
 
 // ---------- Watchlist ----------
 
-export async function addWatch(card: Card, opts: { finish?: Finish; qty?: number; targetPrice?: number; notes?: string } = {}) {
+export async function addWatch(card: Card, opts: { finish?: Finish; qty?: number; targetPrice?: number; targetAbove?: number; priceMode?: 'cheapest'; notes?: string } = {}) {
   const now = Date.now();
   const finish = opts.finish ?? defaultFinish(card);
   const existing = watchT.all().find((w) => w.card.id === card.id && w.finish === finish);
@@ -470,7 +470,7 @@ export async function addWatch(card: Card, opts: { finish?: Finish; qty?: number
     await watchT.put({ ...existing, qty: existing.qty + (opts.qty ?? 1), targetPrice: opts.targetPrice ?? existing.targetPrice });
     return;
   }
-  const w: WatchItem = { id: uid(), card, finish, qty: opts.qty ?? 1, targetPrice: opts.targetPrice, notes: opts.notes, addedAt: now, updatedAt: now };
+  const w: WatchItem = { id: uid(), card, finish, qty: opts.qty ?? 1, targetPrice: opts.targetPrice, targetAbove: opts.targetAbove, priceMode: opts.priceMode, notes: opts.notes, addedAt: now, updatedAt: now };
   await watchT.put(w);
 }
 

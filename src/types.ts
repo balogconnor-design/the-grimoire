@@ -203,10 +203,45 @@ export interface WatchItem {
   card: Card;
   finish: Finish;
   qty: number;
+  /** Buy-at target: alert when the price drops to or below it. */
   targetPrice?: number;
+  /** Alert when the price rises to or above it. */
+  targetAbove?: number;
+  /** Price watched: this exact printing (default) or the cheapest printing of the card in this finish. */
+  priceMode?: 'printing' | 'cheapest';
+  /** Cheapest printing found by the last alert check (priceMode 'cheapest'). */
+  cheapest?: { price: number; cardId: string; set: string };
+  /** Thresholds currently crossed, so an alert fires once per crossing. */
+  crossed?: { below?: boolean; above?: boolean };
+  /** Watched price at the last alert check (the "was" price in an alert). */
+  lastPrice?: number | null;
+  /** Scryfall ids of the printings already known, to spot new ones. */
+  knownPrints?: string[];
   notes?: string;
   favorite?: boolean;
   addedAt: number;
+  updatedAt: number;
+}
+
+export type AlertKind = 'below' | 'above' | 'printing';
+
+/** One item in the notification inbox. */
+export interface AppNotification {
+  id: string;
+  kind: AlertKind;
+  watchId: string;
+  /** Scryfall id of the card to open (the new printing, for 'printing'). */
+  cardId: string;
+  cardName: string;
+  image?: string;
+  finish?: Finish;
+  oldPrice?: number | null;
+  newPrice?: number | null;
+  target?: number;
+  setName?: string;
+  setCode?: string;
+  read: boolean;
+  createdAt: number;
   updatedAt: number;
 }
 

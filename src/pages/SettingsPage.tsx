@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { BackupModal } from '../components/BackupModal';
 import { ScryfallTagsModal } from '../components/ScryfallTagSettings';
 import { FORMATS } from '../lib/formats';
+import { AlertToggles } from '../components/Inbox';
+import { CHECK_EVERY, KEEP_NOTIFICATIONS_DAYS, runAlertCheck, simulateCrossing } from '../lib/alerts';
 import { setSettings, useSettings, type Settings } from '../lib/store';
 import { COLOR_LABELS, contrastChecks, resolveTheme, THEME_PRESETS, type ThemeColors } from '../lib/themes';
 
@@ -15,6 +17,7 @@ const SECTIONS: { id: string; title: string; Body: () => ReactNode }[] = [
   { id: 'decks', title: 'Decks', Body: Decks },
   { id: 'collection', title: 'Collection', Body: Collection },
   { id: 'life', title: 'Life tracker', Body: LifeTracker },
+  { id: 'notifications', title: 'Notifications', Body: Notifications },
   { id: 'data-sources', title: 'Card data', Body: DataSources },
   { id: 'backup', title: 'Backup', Body: Backup },
 ];
@@ -165,6 +168,50 @@ function LifeTracker() {
           {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
+    </>
+  );
+}
+
+// ---------- Notifications ----------
+
+function Notifications() {
+  const settings = useSettings();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    setMsg('Checking your watchlist…');
+    try {
+      const n = await runAlertCheck({ force: true });
+      setMsg(n ? `${n} new notification${n === 1 ? '' : 's'}. Open 🔔 to see them.` : 'Checked. Nothing new.');
+    } catch {
+      setMsg("Couldn't reach Scryfall. Try again when you're online.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const simulate = async (d: 'below' | 'above') => setMsg(await simulateCrossing(d));
+  return (
+    <>
+      <AlertToggles />
+      <p className="muted small">
+        Alerts are checked while The Grimoire is open: when it starts and then every hour, at most every {CHECK_EVERY / 3_600_000} hours
+        (Scryfall updates prices about once a day). Each alert fires once when a price crosses its target, and again only after it
+        crosses back. Notifications are kept {KEEP_NOTIFICATIONS_DAYS} days. {settings.lastAlertCheck ? `Last check: ${new Date(settings.lastAlertCheck).toLocaleString()}.` : 'Not checked yet.'}
+      </p>
+      <div className="settings-row">
+        <span><b>Check now</b><span className="muted small settings-help">Runs a check straight away, even if one ran recently.</span></span>
+        <button className="btn btn-sm" onClick={() => void check()} disabled={busy}>Check now</button>
+      </div>
+      <details className="settings-testing">
+        <summary className="small">Testing</summary>
+        <p className="muted small">Pretend a watched card's price crossed its target, using the same rules as a real check.</p>
+        <div className="row-actions">
+          <button className="btn btn-sm" onClick={() => void simulate('below')}>Simulate a drop to target</button>
+          <button className="btn btn-sm" onClick={() => void simulate('above')}>Simulate a rise to target</button>
+        </div>
+      </details>
+      {msg && <p className="small" role="status">{msg}</p>}
     </>
   );
 }

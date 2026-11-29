@@ -1270,6 +1270,58 @@ test('life tracker: panel backgrounds, including an uploaded picture that surviv
   expect(errors).toEqual([]);
 });
 
+test('watchlist alerts: targets, a real check, simulated crossings, the bell and the inbox', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, '/#/collection/watch');
+  await expect(page.getByRole('group', { name: 'Watchlist alerts' })).toBeVisible();
+
+  // Watch Sol Ring ($1.92) with a buy-at of $2.00 and a rise-to of $5.00.
+  await page.getByLabel('Find a card to watch').fill('sol ring');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.locator('.print-pick').first().click();
+  await page.getByPlaceholder('no target').fill('2');
+  await page.getByPlaceholder('no alert').fill('5');
+  await page.getByRole('button', { name: '+ Watch' }).click();
+
+  // A real check: $1.92 is at or below $2.00, so one alert (the check on launch may already have made it).
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const status = page.locator('#settings-notifications [role=status]');
+  await page.getByRole('button', { name: 'Check now' }).click();
+  await expect(status).not.toContainText('Checking');
+  const bell = page.locator('.bell-btn');
+  await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+  // Checking again doesn't repeat it (the price hasn't crossed back).
+  await page.getByRole('button', { name: 'Check now' }).click();
+  await expect(status).toHaveText('Checked. Nothing new.');
+  await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+
+  // Simulated crossing upward; and with that type turned off, nothing is added.
+  await page.getByText('Testing').click();
+  await page.getByRole('button', { name: 'Simulate a rise to target' }).click();
+  await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+  await page.getByLabel('Price rises to target').uncheck();
+  await page.getByRole('button', { name: 'Simulate a rise to target' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'No alert' })).toBeVisible();
+  await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+
+  // The inbox: newest first, mark read, mark all read, delete, clear all.
+  await bell.click();
+  const items = page.locator('.inbox-item');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText('at or above your target');
+  await expect(items.nth(1)).toContainText('$1.92 · target $2.00');
+  await items.first().getByRole('button', { name: 'Mark read' }).click();
+  await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+  await page.getByRole('button', { name: 'Mark all read' }).click();
+  await expect(bell).toHaveAccessibleName('Notifications');
+  await items.first().getByRole('button', { name: 'Delete notification' }).click();
+  await expect(items).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(items).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('help page opens from the top bar and shows the version', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

@@ -2,6 +2,7 @@ import { HoverArtLayer } from './components/HoverArt';
 import { useEffect, useMemo } from 'react';
 import { SettingsPage } from './pages/SettingsPage';
 import { LifePage } from './pages/LifePage';
+import { InboxBell } from './components/Inbox';
 import { Library } from './pages/Library';
 import { DeckPage } from './pages/DeckPage';
 import { CollectionPage } from './pages/CollectionPage';
@@ -35,6 +36,7 @@ export function App() {
           <button className={`nav-link ${section === 'life' ? 'on' : ''}`} onClick={() => navigate('/life')}>Life</button>
         </nav>
         <span className="muted small topbar-tag">card data from Scryfall</span>
+        <InboxBell />
         <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about">?</button>
         <button className={`icon-btn theme-btn ${section === 'settings' ? 'on' : ''}`} onClick={() => navigate('/settings')} title="Settings" aria-label="Settings">⚙</button>
       </header>
