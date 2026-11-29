@@ -27,7 +27,7 @@ The APK is the same Vite build inside a WebView, made with [Capacitor](https://c
 
 - **Version:** one number, `version` in `package.json`, used by the web app (`__APP_VERSION__`), the APK (`versionName`; `versionCode` is `a*1000000 + b*10000 + c*100 + d`) and the release tag. To release: bump `package.json`, merge, then `git tag v<version> && git push origin v<version>`. The workflow refuses a tag that doesn't match.
 - **Signing:** a PKCS#12 keystore (alias `grimoire`) that lives outside the repo with its owner, plus three Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. `android/app/build.gradle` reads them from the environment; `*.p12`, `*.jks` and `*.keystore` are git-ignored.
-- **In the app:** `isNativeApp()` (`src/lib/device.ts`) turns off the service worker (updates come as APKs) and combo checks (the proxy only answers the website). Backups and exports are written to the app's cache with `@capacitor/filesystem` and handed to the share sheet with `@capacitor/share`. `src/lib/updates.ts` checks the GitHub Releases API once a day and adds an inbox notice for a newer version.
+- **In the app:** `isNativeApp()` (`src/lib/device.ts`) turns off the service worker (updates come as APKs) and combo checks (the proxy only answers the website). Backups and exports are written to the app's cache with `@capacitor/filesystem` and handed to the share sheet with `@capacitor/share`. Opt-in watchlist alerts in the notification shade use `@capacitor/local-notifications`. `src/lib/updates.ts` checks the GitHub Releases API once a day and adds an inbox notice for a newer version.
 - **Icons and splash:** `powershell -ExecutionPolicy Bypass -File scripts/make-android-icons.ps1` regenerates them from the logo.
 - After changing web code, `npm run build && npx cap sync android` copies it into the Android project (the copied files are git-ignored; CI does this itself).
 
@@ -243,6 +243,12 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   crosses back; crossings are tracked even while a type is off. Notifications (IndexedDB store `notifications`, DB version 7) are
   kept 90 days; the inbox marks read / unread, marks all read, deletes and clears, and opens the card. Settings → Notifications has
   **Check now** and, under Testing, buttons that simulate a crossing. Tested in `tests/alerts.test.ts` and e2e.
+  Opt-in **Show on this phone / browser** (Settings → Notifications, setting `systemNotifications`) also sends new watchlist
+  alerts to the system notifications (`src/lib/systemNotify.ts`): `@capacitor/local-notifications` in the Android app (asks for
+  Android 13's notification permission), the browser's Notification API on the website (through the service worker where the
+  browser requires it, with `public/sw-notify.js` handling taps). Up to three alerts show one by one, more become one summary;
+  tapping one opens the inbox. These are local notifications, not push: they only appear when a check runs, which is while the app
+  is open. Update notices stay in the inbox only. Tested in `tests/systemNotify.test.ts` and e2e.
 - **Life tracker (Life in the top bar, `#/life`):** for one shared phone or tablet lying in the middle of the table, or just your own (1 player: one panel; list your opponents' commanders, at setup or during the game, and each deals its own commander damage). Setup: 1–6
   players with names, starting life 20 / 30 / 40 or any number (defaults in Settings → Life tracker), commanders from your saved
   decks or a Scryfall search (two per player for partners or a background; stored by Scryfall ID, with the card's art on the

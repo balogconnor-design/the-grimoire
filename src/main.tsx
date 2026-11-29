@@ -9,6 +9,7 @@ import { loadSymbology } from './lib/scryfall';
 import { autoRefreshCollection, backfillLedger } from './lib/collection';
 import { startAlertChecks } from './lib/alerts';
 import { startUpdateChecks } from './lib/updates';
+import { listenForNotificationTaps } from './lib/systemNotify';
 import { watchScryfallTagSettings } from './lib/scryfallTags';
 import './styles.css';
 
@@ -21,6 +22,8 @@ void loadAll().then(async () => {
   // Android app only: is there a newer release on GitHub?
   startUpdateChecks();
 });
+// Android app: tapping an alert in the notification shade opens the inbox.
+listenForNotificationTaps();
 // Scryfall tags (opt-in): the bundled data loads the first time they are turned on.
 watchScryfallTagSettings();
 // Theme: public/theme-boot.js applied the last one before load; follow the saved setting from here on.

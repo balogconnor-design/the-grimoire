@@ -1353,6 +1353,50 @@ test('watchlist alerts: targets, a real check, simulated crossings, the bell and
   expect(errors).toEqual([]);
 });
 
+test('watchlist alerts as browser notifications: opt-in toggle, a shown alert, a tap opens the inbox', async ({ page }) => {
+  const errors = watchErrors(page);
+  // A stand-in for the browser's Notification API (real prompts and popups can't be driven by tests).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shown: { title: string; body?: string; n: { onclick: null | (() => void) } }[] };
+    w.__shown = [];
+    class FakeNotification {
+      static permission = 'default';
+      static async requestPermission() { FakeNotification.permission = 'granted'; return 'granted'; }
+      onclick: null | (() => void) = null;
+      constructor(title: string, options?: NotificationOptions) { w.__shown.push({ title, body: options?.body, n: this }); }
+      close() {}
+    }
+    Object.defineProperty(window, 'Notification', { value: FakeNotification, configurable: true });
+  });
+  const shown = () => page.evaluate(() => (window as unknown as { __shown: { title: string; body?: string }[] }).__shown.map(({ title, body }) => ({ title, body })));
+
+  await open(page, '/#/collection/watch');
+  await page.getByLabel('Find a card to watch').fill('sol ring');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.locator('.print-pick').first().click();
+  await page.getByPlaceholder('no alert').fill('5');
+  await page.getByRole('button', { name: '+ Watch' }).click();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('Testing').click();
+  // Off by default: the alert only goes to the inbox.
+  await page.getByRole('button', { name: 'Simulate a rise to target' }).click();
+  await expect(page.locator('.bell-btn')).toHaveAccessibleName('Notifications, 1 unread');
+  expect(await shown()).toEqual([]);
+
+  // Turned on (asks for permission), the next alert also shows as a browser notification.
+  const toggle = page.getByLabel('Show on this browser');
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  await page.getByRole('button', { name: 'Simulate a rise to target' }).click();
+  await expect.poll(shown).toEqual([{ title: '▲ Sol Ring rose to your target', body: expect.stringContaining('target $5.00') }]);
+
+  // Tapping it opens the inbox.
+  await page.evaluate(() => (window as unknown as { __shown: { n: { onclick: null | (() => void) } }[] }).__shown[0].n.onclick?.());
+  await expect(page.locator('.inbox-item')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
 test('life tracker: solo game with opponents\' commanders, and counters and keywords on tokens', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

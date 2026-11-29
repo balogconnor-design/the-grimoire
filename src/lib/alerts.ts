@@ -1,12 +1,14 @@
 // Watchlist alerts: price below / above a target, and new printings. There's no server, so checks run
 // only while the app is open: on launch and then hourly, but at most every CHECK_EVERY (Scryfall
-// updates prices about once a day). Results go into the notification inbox (notificationsT).
+// updates prices about once a day). Results go into the notification inbox (notificationsT), and,
+// when turned on, the phone / browser notifications too (systemNotify.ts).
 
 import type { AlertKind, AppNotification, Card, Finish, WatchItem } from '../types';
 import { finishPrice } from './collection';
 import { cardImage } from './rules';
 import { getCollection, searchCards, fetchPage } from './scryfall';
 import { getSettings, notificationsT, setSettings, watchT, type Settings } from './store';
+import { showSystemNotifications } from './systemNotify';
 
 export const CHECK_EVERY = 12 * 60 * 60 * 1000;
 export const KEEP_NOTIFICATIONS_DAYS = 90;
@@ -144,6 +146,7 @@ export async function addNotifications(notes: Evaluation['notes']) {
   if (!notes.length) return;
   const now = Date.now();
   await notificationsT.putMany(notes.map((n, i) => ({ ...n, id: uid(), read: false, createdAt: now + i, updatedAt: now })), false);
+  await showSystemNotifications(notes);
 }
 
 /** Delete notifications older than KEEP_NOTIFICATIONS_DAYS. */

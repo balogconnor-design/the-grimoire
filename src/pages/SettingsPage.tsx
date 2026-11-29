@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BackupModal } from '../components/BackupModal';
 import { ScryfallTagsModal } from '../components/ScryfallTagSettings';
 import { FORMATS } from '../lib/formats';
 import { AlertToggles } from '../components/Inbox';
 import { CHECK_EVERY, KEEP_NOTIFICATIONS_DAYS, runAlertCheck, simulateCrossing } from '../lib/alerts';
 import { isNativeApp } from '../lib/device';
+import { notificationPermission, requestNotificationPermission, type Permission } from '../lib/systemNotify';
 import { checkForUpdate, RELEASES_PAGE } from '../lib/updates';
 import { setSettings, useSettings, type Settings } from '../lib/store';
 import { COLOR_LABELS, contrastChecks, resolveTheme, THEME_PRESETS, type ThemeColors } from '../lib/themes';
@@ -177,6 +178,31 @@ function LifeTracker() {
 
 // ---------- Notifications ----------
 
+/** Opt-in: alerts also go to the phone's notification shade / the browser's notifications. */
+function SystemNotificationsToggle() {
+  const settings = useSettings();
+  const [perm, setPerm] = useState<Permission | null>(null);
+  useEffect(() => { void notificationPermission().then(setPerm); }, []);
+  const on = settings.systemNotifications === true;
+  const where = isNativeApp() ? 'phone' : 'browser';
+  const toggle = async (want: boolean) => {
+    if (!want) { setSettings({ systemNotifications: false }); return; }
+    const p = perm === 'granted' ? perm : await requestNotificationPermission();
+    setPerm(p);
+    if (p === 'granted') setSettings({ systemNotifications: true });
+  };
+  const help =
+    perm === 'unsupported' ? `This ${where} can't show notifications.`
+    : perm === 'denied' ? `Notifications are blocked for The Grimoire. Allow them in your ${isNativeApp() ? "phone's app settings" : "browser's site settings"}, then turn this on.`
+    : `New alerts also appear in your ${where}'s notifications. Checks only run while the app is open, so nothing arrives once it's closed (there's no server).`;
+  return (
+    <label className="settings-row settings-toggle">
+      <input type="checkbox" checked={on && perm === 'granted'} disabled={perm === 'unsupported' || perm === null} onChange={(e) => void toggle(e.target.checked)} />
+      <span><b>Show on this {where}</b><span className="muted small settings-help">{help}</span></span>
+    </label>
+  );
+}
+
 function Notifications() {
   const settings = useSettings();
   const [msg, setMsg] = useState('');
@@ -197,6 +223,7 @@ function Notifications() {
   return (
     <>
       <AlertToggles />
+      <SystemNotificationsToggle />
       <p className="muted small">
         Alerts are checked while The Grimoire is open: when it starts and then every hour, at most every {CHECK_EVERY / 3_600_000} hours
         (Scryfall updates prices about once a day). Each alert fires once when a price crosses its target, and again only after it

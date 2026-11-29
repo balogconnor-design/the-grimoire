@@ -1,13 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CardModal } from './CardModal';
 import { Modal } from './Modal';
 import { alertOn, KEEP_NOTIFICATIONS_DAYS } from '../lib/alerts';
-import { formatUSD } from '../lib/rules';
 import { getCollection } from '../lib/scryfall';
+import { KIND_LABEL, notificationDetail, OPEN_INBOX_EVENT } from '../lib/systemNotify';
 import { notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
 import type { AlertKind, AppNotification, Card } from '../types';
 
-const KIND_LABEL: Record<AlertKind, string> = { below: '▼ Price at or below your target', above: '▲ Price at or above your target', printing: '★ New printing', update: '⬆ Update available' };
 
 /** The global alert switches. Settings → Notifications and the watchlist both show this, on the same settings. */
 export function AlertToggles({ compact }: { compact?: boolean }) {
@@ -32,13 +31,6 @@ export function AlertToggles({ compact }: { compact?: boolean }) {
   );
 }
 
-function detail(n: AppNotification) {
-  if (n.kind === 'update') return n.notes ? n.notes.split('\n').find((l) => l.trim())?.replace(/^[#*\-\s]+/, '') ?? 'See what\'s new' : 'Download it from the release page';
-  if (n.kind === 'printing') return `${n.setName ?? 'New set'}${n.setCode ? ` (${n.setCode.toUpperCase()})` : ''}`;
-  const was = n.oldPrice != null && n.oldPrice !== n.newPrice ? `${formatUSD(n.oldPrice)} → ` : '';
-  return `${was}${formatUSD(n.newPrice)} · target ${formatUSD(n.target)}`;
-}
-
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** Bell in the header with the unread count; opens the inbox. */
@@ -46,6 +38,12 @@ export function InboxBell() {
   const list = notificationsT.useAll();
   const [open, setOpen] = useState(false);
   const unread = list.filter((n) => !n.read).length;
+  // A tapped phone / browser notification opens the inbox.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_INBOX_EVENT, show);
+    return () => window.removeEventListener(OPEN_INBOX_EVENT, show);
+  }, []);
   return (
     <>
       <button className={`icon-btn bell-btn ${open ? 'on' : ''}`} onClick={() => setOpen(true)} title="Notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
@@ -98,7 +96,7 @@ function InboxModal({ onClose }: { onClose: () => void }) {
                   <span className="inbox-text">
                     <span className={`inbox-kind kind-${n.kind}`}>{KIND_LABEL[n.kind]}</span>
                     <b className="truncate">{n.cardName}</b>
-                    <span className="small">{detail(n)}</span>
+                    <span className="small">{notificationDetail(n)}</span>
                     <span className="muted tiny-label">{when(n.createdAt)}</span>
                   </span>
                 </button>
