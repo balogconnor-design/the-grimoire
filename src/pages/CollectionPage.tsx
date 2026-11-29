@@ -14,7 +14,7 @@ import { usePool, useAllCollectionTags, useGlobalTags, useSubjects } from '../li
 import { useScryfallTags } from '../lib/scryfallTags';
 import { download } from '../lib/backup';
 import { cardImage, cardPrice, formatUSD } from '../lib/rules';
-import { navigate } from '../lib/router';
+import { navigate, type CollectionTab } from '../lib/router';
 import { PLBadge, Sparkline, Trend, ValueChart } from '../components/Money';
 import { FavStar, Tag, TagList, SCOPE_META, cleanTag, type TagScope } from '../components/TagEditor';
 import { SavedSearches } from '../components/SavedSearches';
@@ -31,7 +31,7 @@ import { PurchasedDecks, Stat, Transactions } from './CollectionLedger';
 import { LabeledTable } from '../components/LabeledTable';
 import { FavoritesTab } from './FavoritesTab';
 
-export type CollectionTab = 'overview' | 'inventory' | 'favorites' | 'decks' | 'transactions' | 'buy' | 'binder' | 'watch';
+export type { CollectionTab };
 const TABS: { id: CollectionTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'inventory', label: 'Inventory' },

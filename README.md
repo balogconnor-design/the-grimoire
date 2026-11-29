@@ -24,6 +24,9 @@ On Windows you can also double-click `Start The Grimoire.bat`, which installs de
 | `npm test` | Vitest suite (unit, storage and import tests; no network needed) |
 | `npm run test:e2e` | Builds, then runs the Playwright smoke tests in Chromium, Firefox, WebKit and phone emulation (first time: `npx playwright install chromium firefox webkit`) |
 
+> Pages and addresses: hash routes (`#/`, `#/deck/<id>`, `#/collection/<tab>`, `#/help`) are listed in one table in
+> `src/lib/router.ts`. To add a page, add a `Route` variant and a pattern there, then render it in `App.tsx`.
+
 > Internal names: the IndexedDB database and the backup file's `app` key are still `deckforge` (the project's old name). They must not be renamed, or existing data and old backups stop loading.
 
 ## Testing and CI
