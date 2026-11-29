@@ -507,7 +507,9 @@ export async function deleteDeck(id: string) {
 // ---------- Life tracker (game in progress, uploaded images) ----------
 
 const GAME_ID = 'current';
-let gameWrites: Promise<unknown> = Promise.resolve();
+/** The newest game waiting to be written, and the write loop running now (if any). */
+let pendingGame: { game: Game | null } | null = null;
+let gameSaving: Promise<void> | null = null;
 
 /** The saved game in progress, if any. */
 export async function loadSavedGame(): Promise<Game | undefined> {
@@ -515,15 +517,33 @@ export async function loadSavedGame(): Promise<Game | undefined> {
   return row?.game;
 }
 
-/** Save the game (null deletes it). Writes run in order, so the last change always wins. */
+/**
+ * Save the game (null deletes it). Rapid taps don't queue a write each: while one write runs, only
+ * the newest game waits, and it's written next. The promise settles once the newest game is saved.
+ */
 export function saveGame(game: Game | null): Promise<void> {
-  const run = gameWrites.then(async () => {
-    const d = await db();
-    if (game) await d.put('game', { id: GAME_ID, game, updatedAt: game.updatedAt });
-    else await d.delete('game', GAME_ID);
-  });
-  gameWrites = run.catch(() => undefined);
-  return run;
+  pendingGame = { game };
+  gameSaving ??= (async () => {
+    let error: unknown = null;
+    try {
+      while (pendingGame) {
+        const { game: g } = pendingGame;
+        pendingGame = null;
+        try {
+          const d = await db();
+          if (g) await d.put('game', { id: GAME_ID, game: g, updatedAt: g.updatedAt });
+          else await d.delete('game', GAME_ID);
+          error = null;
+        } catch (e) {
+          error = e;
+        }
+      }
+    } finally {
+      gameSaving = null;
+    }
+    if (error) throw error;
+  })();
+  return gameSaving;
 }
 
 export interface StoredImage { id: string; blob: Blob; createdAt: number; updatedAt: number }

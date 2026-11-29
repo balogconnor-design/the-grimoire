@@ -220,7 +220,10 @@ drive, replace the `.exe` and `app\` and keep `data\`.
   player): commander damage taken from each opposing commander (partners separately; a player with no commander set still deals
   "<name>'s commander" damage), which also takes life; commander tax per commander ({2} per earlier cast); and Eliminate / Bring
   back. At 21 from one commander a warning with an **Eliminate** button appears; players are never eliminated automatically.
-  Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
+  The tools also have **Counters** (Poison with a warning at 10, Energy, Experience, Rad, plus custom counters by name, and the
+  game-wide Monarch and Initiative markers, held by one player at a time) and **Tokens** (quick-add Treasure, Clue, Food, Blood,
+  Soldier, Zombie, Spirit, Goblin and more, or any name, with optional token art from a Scryfall `t:token` search). Non-zero
+  counters, the token count and markers show on the panel. Panel tools are in `src/components/LifeTools.tsx`. Game logic is pure functions in `src/lib/game.ts` (tested in
   `tests/game.test.ts`); screens in `src/pages/LifePage.tsx` and `src/components/LifeTable.tsx`.
 - **Text:** one type scale on a 15px base (12 / 13 / 15 / 17 / 20 / 24 px), with 12px as the smallest text (`--fs-*` in `src/styles.css`).
 - **Footer:** the data notice and the fan-content disclaimer appear on the main page only.

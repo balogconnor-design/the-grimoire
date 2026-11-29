@@ -60,8 +60,8 @@ export const LETHAL_COMMANDER_DAMAGE = 21;
 export const LETHAL_POISON = 10;
 /** Taps on the same control within this long are one undo step. */
 export const GROUP_MS = 1500;
-/** Undo history kept (far more than a long game needs). */
-export const HISTORY_LIMIT = 1000;
+/** Undo steps kept: plenty for a long game, small enough to save on every tap. */
+export const HISTORY_LIMIT = 500;
 
 export const BUILT_IN_COUNTERS = ['poison', 'energy', 'experience', 'rad'] as const;
 export const COUNTER_LABELS: Record<string, string> = { poison: 'Poison', energy: 'Energy', experience: 'Experience', rad: 'Rad' };
