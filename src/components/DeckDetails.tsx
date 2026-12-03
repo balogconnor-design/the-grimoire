@@ -14,6 +14,7 @@ import { CombosPanel } from './CombosPanel';
 import { COMBO_TAG_LABEL, currentCombos, useCombos } from '../lib/combos';
 import { CardLink } from './CardLink';
 import { Collapsible } from './Collapsible';
+import { WinRateSection } from './WinRate';
 import { CardModal } from './CardModal';
 import { useToast } from './Toast';
 import { useGlobalTags, usePool, usePriceSkips } from '../lib/hooks';
@@ -122,6 +123,8 @@ export function DeckDetails({ deck, validation, filter, setFilter }: Props) {
           </ol>
         )}
       </Collapsible>
+
+      <WinRateSection deck={deck} />
 
       <CollectionSection deck={deck} />
 

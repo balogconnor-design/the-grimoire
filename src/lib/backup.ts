@@ -1,9 +1,9 @@
 import { cleanTargetBracket } from './bracket';
 import type { Game } from './game';
-import type { AlertKind, AppNotification, Card, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, TxKind, WatchItem } from '../types';
+import type { AlertKind, AppNotification, Card, CollectionItem, Deck, DeckSnapshot, GameMethod, GameOutcome, GameResult, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, TxKind, WatchItem } from '../types';
 import { allocatedQty, backfillLedgerTx, clampAllocations, FINISH_LABEL, intentLabel, itemPL, itemUnitValue, printBadges } from './collection';
 import {
-  allImages, collectionT, decksT, DEFAULT_SETTINGS, getSettings, globalTagsT, loadSavedGame, notificationsT, ownedDecksT, pricesT, salesT, searchesT, setSettings,
+  allImages, collectionT, decksT, DEFAULT_SETTINGS, gameResultsT, getSettings, globalTagsT, loadSavedGame, notificationsT, ownedDecksT, pricesT, salesT, searchesT, setSettings,
   snapshotsT, transact, watchT, type Settings, type StoreName,
 } from './store';
 import { isNativeApp, prefersShareSheet } from './device';
@@ -103,8 +103,8 @@ export function exportCollection(items: CollectionItem[], format: 'text' | 'csv'
 
 // Internal key: renaming it makes old backups unreadable. Keep "deckforge".
 const BACKUP_APP = 'deckforge';
-/** v2 (2026-11-29) added notifications, the life tracker game in progress and uploaded images. */
-export const BACKUP_VERSION = 2;
+/** v2 (2026-11-29) added notifications, the life tracker game in progress and uploaded images; v3 (2026-12-03) game results. */
+export const BACKUP_VERSION = 3;
 
 /** An uploaded image in a backup: its bytes as base64. */
 export interface BackupImage { id: string; type: string; data: string }
@@ -130,6 +130,8 @@ export interface Backup {
   game: Game | null;
   /** Uploaded life tracker backgrounds. Missing before v2. */
   images: BackupImage[];
+  /** Win-rate tracker results. Missing before v3. */
+  gameResults: GameResult[];
   settings: Partial<Settings>;
 }
 
@@ -166,6 +168,7 @@ export async function makeBackup(): Promise<Backup> {
     notifications: notificationsT.all(),
     game: game ?? null,
     images: images.map((i) => ({ id: i.id, type: i.type, data: toBase64(i.data) })),
+    gameResults: gameResultsT.all(),
     settings: { ...getSettings() },
   };
 }
@@ -199,6 +202,7 @@ export interface DroppedCounts {
   deckSnapshots: number;
   notifications: number;
   images: number;
+  gameResults: number;
   /** Lots whose deck allocations added up to more than the lot's quantity (trimmed, not dropped). */
   allocationsClamped: number;
 }
@@ -217,6 +221,7 @@ export interface BackupSummary {
   deckSnapshots: number;
   notifications: number;
   images: number;
+  gameResults: number;
   /** A life tracker game in progress is included. */
   game: boolean;
   dropped: DroppedCounts;
@@ -231,6 +236,8 @@ export interface BackupSummary {
 const BACKUP_MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
   // v1 to v2: no notifications, game or images yet.
   1: (raw) => ({ ...raw, notifications: [], game: null, images: [] }),
+  // v2 to v3: no game results yet.
+  2: (raw) => ({ ...raw, gameResults: [] }),
 };
 
 export function migrateBackup(raw: Record<string, unknown>, fromVersion: number): Record<string, unknown> {
@@ -249,6 +256,9 @@ const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TX_KINDS: TxKind[] = ['bought', 'received', 'sold', 'traded'];
 const ALERT_KINDS: AlertKind[] = ['below', 'above', 'printing', 'update'];
+const OUTCOMES: GameOutcome[] = ['win', 'loss', 'draw'];
+const METHODS: GameMethod[] = ['combat', 'commander', 'poison', 'decked', 'altwin', 'combo', 'concede', 'losecard', 'simultaneous', 'drawcard', 'other'];
+const posInt = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 1 ? Math.round(x) : undefined);
 
 /** A stored card snapshot needs at least id, name, set and collector number. */
 export function isValidCard(c: unknown): c is Card {
@@ -281,7 +291,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
     if (!Array.isArray(x)) throw new Error(`Backup is damaged (${name}).`);
     return x;
   };
-  const dropped: DroppedCounts = { decks: 0, deckCards: 0, collection: 0, watchlist: 0, sales: 0, prices: 0, searches: 0, ownedDecks: 0, globalTags: 0, deckSnapshots: 0, notifications: 0, images: 0, allocationsClamped: 0 };
+  const dropped: DroppedCounts = { decks: 0, deckCards: 0, collection: 0, watchlist: 0, sales: 0, prices: 0, searches: 0, ownedDecks: 0, globalTags: 0, deckSnapshots: 0, notifications: 0, images: 0, gameResults: 0, allocationsClamped: 0 };
   const keep = <T,>(list: unknown[], key: Exclude<keyof DroppedCounts, 'deckCards' | 'allocationsClamped'>, fix: (x: Record<string, unknown>) => T | null): T[] => {
     const out: T[] = [];
     for (const x of list) {
@@ -357,6 +367,22 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
       ? { ...(n as unknown as AppNotification), read: n.read === true, updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : n.createdAt } : null);
   const images = keep<BackupImage>(arr(b.images, 'images'), 'images', (i) =>
     isStr(i.id) && isStr(i.type) && typeof i.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(i.data) ? { id: i.id, type: i.type, data: i.data } : null);
+  const gameResults = keep<GameResult>(arr(b.gameResults, 'gameResults'), 'gameResults', (r) => {
+    if (!isStr(r.id) || !isStr(r.deckId) || !OUTCOMES.includes(r.outcome as GameOutcome) || typeof r.playedAt !== 'number') return null;
+    const out: GameResult = {
+      id: r.id, deckId: r.deckId, outcome: r.outcome as GameOutcome, source: r.source === 'tracker' ? 'tracker' : 'manual', playedAt: r.playedAt,
+      opponents: Array.isArray(r.opponents) ? r.opponents.filter(isStr) : [],
+      createdAt: typeof r.createdAt === 'number' ? r.createdAt : r.playedAt, updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : r.playedAt,
+    };
+    if (METHODS.includes(r.method as GameMethod)) out.method = r.method as GameMethod;
+    if (isStr(r.detail)) out.detail = r.detail;
+    if (isStr(r.notes)) out.notes = r.notes;
+    const turn = posInt(r.turn);
+    if (turn) out.turn = turn;
+    const players = posInt(r.players);
+    if (players) out.players = players;
+    return out;
+  });
   const g = b.game;
   const game = isObj(g) && Array.isArray(g.players) && g.players.length >= 1 && Array.isArray(g.past) && Array.isArray(g.future) ? (g as unknown as Game) : null;
 
@@ -364,7 +390,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: typeof b.exportedAt === 'string' ? b.exportedAt : '',
-    decks, collection, watchlist, sales, prices, searches, ownedDecks, globalTags, deckSnapshots, notifications, game, images,
+    decks, collection, watchlist, sales, prices, searches, ownedDecks, globalTags, deckSnapshots, notifications, game, images, gameResults,
     settings: isObj(b.settings) ? (b.settings as Partial<Settings>) : {},
   };
   return {
@@ -383,6 +409,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
       deckSnapshots: deckSnapshots.length,
       notifications: notifications.length,
       images: images.length,
+      gameResults: gameResults.length,
       game: !!game,
       dropped,
       droppedTotal: Object.values(dropped).reduce((a, n) => a + n, 0) - dropped.allocationsClamped,
@@ -398,7 +425,7 @@ function tableGroups(b: Backup): [StoreName, Row[]][] {
   return [
     ['decks', b.decks], ['collection', b.collection], ['watchlist', b.watchlist], ['sales', b.sales],
     ['prices', b.prices], ['searches', b.searches], ['owneddecks', b.ownedDecks], ['cardtags', b.globalTags], ['decksnaps', b.deckSnapshots],
-    ['notifications', b.notifications],
+    ['notifications', b.notifications], ['gameresults', b.gameResults],
   ];
 }
 
@@ -415,6 +442,7 @@ export async function planMerge(b: Backup): Promise<MergePlan> {
   const local = new Map<StoreName, Row[]>([
     ['decks', decksT.all()], ['collection', collectionT.all()], ['watchlist', watchT.all()], ['sales', salesT.all()], ['prices', pricesT.all()],
     ['searches', searchesT.all()], ['owneddecks', ownedDecksT.all()], ['cardtags', globalTagsT.all()], ['decksnaps', snapshotsT.all()], ['notifications', notificationsT.all()],
+    ['gameresults', gameResultsT.all()],
   ]);
   const plan: MergePlan = { added: 0, updated: 0, byStore: {} };
   for (const [store, rows] of tableGroups(b)) {

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LifeTable } from '../components/LifeTable';
 import { OpponentAdder } from '../components/LifeTools';
 import {
-  addOpponent, removeOpponent, MAX_PLAYERS, MIN_PLAYERS, newGame, pickFirstPlayer, renamePlayer, setCommanders, setPlayerCount, setStartingLife, startGame,
+  addOpponent, removeOpponent, MAX_PLAYERS, MIN_PLAYERS, newGame, pickFirstPlayer, renamePlayer, setCommanders, setDeck, setPlayerCount, setStartingLife, setYou, startGame,
   type Game, type GameCommander, type Player,
 } from '../lib/game';
 import { navigate } from '../lib/router';
 import { cardImage, commanderEntry } from '../lib/rules';
 import { searchCards } from '../lib/scryfall';
 import { getSettings, loadSavedGame, pruneImages, saveGame, useDecks } from '../lib/store';
-import type { Card } from '../types';
+import type { Card, Deck } from '../types';
 
 /**
  * Life tracker: one shared device in the middle of the table. Offers to resume a saved game, sets up
@@ -157,14 +157,29 @@ function Setup({ game, onChange }: { game: Game; onChange: (g: Game) => void }) 
   );
 }
 
+/**
+ * Link a deck to a player for the win-rate tracker. The first player given a deck becomes "you" (only
+ * your decks are in the app); a deck's commander fills an empty commander slot.
+ */
+function linkDeck(g: Game, playerId: string, deck: Deck | undefined): Game {
+  let x = setDeck(g, playerId, deck?.id);
+  if (deck && !x.you) x = setYou(x, playerId);
+  const cmd = deck && commanderEntry(deck);
+  if (cmd && !x.players.find((p) => p.id === playerId)?.commanders.length) x = setCommanders(x, playerId, [toCommander(cmd.card)]);
+  return x;
+}
+
 function PlayerSetup({ game, player, onChange }: { game: Game; player: Player; onChange: (g: Game) => void }) {
   const [picking, setPicking] = useState<number | null>(null);
-  const setCmd = (i: number, c: GameCommander | null) => {
+  const { decks } = useDecks();
+  const setCmd = (i: number, c: GameCommander | null, deck?: Deck) => {
     const list = [...player.commanders];
     if (c) list[i] = c; else list.splice(i, 1);
-    onChange(setCommanders(game, player.id, list.filter(Boolean)));
+    const g = setCommanders(game, player.id, list.filter(Boolean));
+    onChange(deck ? linkDeck(g, player.id, deck) : g);
     setPicking(null);
   };
+  const isYou = game.you === player.id;
   return (
     <div className="life-player-setup">
       <input className="input" value={player.name} onChange={(e) => onChange(renamePlayer(game, player.id, e.target.value))} aria-label="Player name" maxLength={24} />
@@ -182,7 +197,19 @@ function PlayerSetup({ game, player, onChange }: { game: Game; player: Player; o
           </button>
         )}
       </div>
-      {picking !== null && <CommanderPicker onPick={(c) => setCmd(picking, c)} onCancel={() => setPicking(null)} />}
+      {picking !== null && <CommanderPicker onPick={(c, deck) => setCmd(picking, c, deck)} onCancel={() => setPicking(null)} />}
+      {decks.length > 0 && (
+        <div className="life-deck-row">
+          <select className="input input-sm" value={player.deckId ?? ''} aria-label={`Deck ${player.name} is playing`}
+            onChange={(e) => onChange(linkDeck(game, player.id, decks.find((d) => d.id === e.target.value)))}>
+            <option value="">No deck (not tracked)</option>
+            {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+          <label className="radio small" title="Your games are recorded against your deck's win rate">
+            <input type="checkbox" checked={isYou} onChange={(e) => onChange(setYou(game, e.target.checked ? player.id : undefined))} /> This is me
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -190,7 +217,7 @@ function PlayerSetup({ game, player, onChange }: { game: Game; player: Player; o
 const toCommander = (card: Card): GameCommander => ({ id: card.id, name: card.name, art: cardImage(card, 'art_crop') });
 
 /** Pick a commander from a saved deck, or search Scryfall for any commander. */
-function CommanderPicker({ onPick, onCancel }: { onPick: (c: GameCommander) => void; onCancel: () => void }) {
+function CommanderPicker({ onPick, onCancel }: { onPick: (c: GameCommander, deck?: Deck) => void; onCancel: () => void }) {
   const { decks } = useDecks();
   const withCommander = decks.map((d) => ({ d, e: commanderEntry(d) })).filter((x) => x.e);
   const [q, setQ] = useState('');
@@ -220,7 +247,7 @@ function CommanderPicker({ onPick, onCancel }: { onPick: (c: GameCommander) => v
       {withCommander.length > 0 && (
         <label className="life-picker-row">
           <span className="label">From my decks</span>
-          <select className="input input-sm" defaultValue="" onChange={(e) => { const x = withCommander.find((w) => w.d.id === e.target.value); if (x?.e) onPick(toCommander(x.e.card)); }}>
+          <select className="input input-sm" defaultValue="" onChange={(e) => { const x = withCommander.find((w) => w.d.id === e.target.value); if (x?.e) onPick(toCommander(x.e.card), x.d); }}>
             <option value="" disabled>Choose a deck…</option>
             {withCommander.map(({ d, e }) => <option key={d.id} value={d.id}>{d.name} ({e!.card.name})</option>)}
           </select>

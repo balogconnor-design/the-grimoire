@@ -149,6 +149,34 @@ export interface DeckSnapshot {
   updatedAt: number;
 }
 
+// ---------- Win-rate tracker ----------
+
+export type GameOutcome = 'win' | 'loss' | 'draw';
+/** How a game ended. Which ones apply depends on the outcome (lib/results.ts METHODS). */
+export type GameMethod = 'combat' | 'commander' | 'poison' | 'decked' | 'altwin' | 'combo' | 'concede' | 'losecard' | 'simultaneous' | 'drawcard' | 'other';
+
+/** One game you played with one of your decks: recorded from the life tracker, or entered by hand. */
+export interface GameResult {
+  /** "game:<life tracker game id>" for tracked games (so recording again replaces it); random for manual ones. */
+  id: string;
+  deckId: string;
+  outcome: GameOutcome;
+  method?: GameMethod;
+  /** Card or commander names for the method (e.g. "Thassa's Oracle"), or what happened for "other". */
+  detail?: string;
+  /** The round the game ended on (turn 1 = everyone's first turn). */
+  turn?: number;
+  /** Players in the game, you included. */
+  players?: number;
+  /** Opposing commanders (or player names when they had none). */
+  opponents?: string[];
+  notes?: string;
+  source: 'tracker' | 'manual';
+  playedAt: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 // ---------- Collection ----------
 
 export type Finish = 'nonfoil' | 'foil' | 'etched';

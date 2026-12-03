@@ -1648,3 +1648,74 @@ test('mid-size screens: the wheel over Card Search moves the page once Card Sear
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
   expect(errors).toEqual([]);
 });
+
+test('win-rate tracker: play a deck in the life tracker, pass turns, record the result, see it on the tile and in Metrics, add one by hand', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await createDeck(page, 'Oracle Combo');
+  const deckUrl = page.url();
+
+  await page.goto('/#/life');
+  await page.getByRole('radio', { name: '2' }).first().click();
+  await page.getByLabel('Player name').nth(0).fill('Ana');
+  await page.getByLabel('Player name').nth(1).fill('Bo');
+  await page.getByLabel('Deck Ana is playing').selectOption({ label: 'Oracle Combo' });
+  // The first player given a deck becomes "you".
+  await expect(page.locator('.life-setup-player', { has: page.getByLabel('Deck Ana is playing') }).getByLabel('This is me')).toBeChecked();
+  await page.getByRole('button', { name: 'Start game' }).click();
+
+  // Ana goes first (nobody rolled): Bo, Ana, Bo = turn 2.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^Pass turn/ }).click();
+  await expect(page.getByRole('button', { name: /^Pass turn/ })).toContainText('2');
+  await expect(page.locator('.life-panel', { hasText: 'Bo' })).toHaveClass(/\bturn\b/);
+
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'Record result…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record result' });
+  await expect(dialog.getByLabel('Your deck')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('Turn the game ended')).toHaveValue('2');
+  await expect(dialog.getByLabel('Opposing commanders')).toHaveValue('Bo');
+  await dialog.getByRole('radio', { name: 'Won' }).click();
+  await dialog.getByLabel('How the game ended').selectOption('altwin');
+  await dialog.getByLabel(/Which card\?/).fill("Thassa's Oracle");
+  await page.screenshot({ path: 'test-results/winrate-record.png' });
+  await dialog.getByRole('button', { name: 'Save result' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Recorded: a rematch goes straight ahead; leaving the unrecorded rematch offers to record it.
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await expect(page.getByRole('button', { name: /Result recorded/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Rematch (same players)' }).click();
+  await expect(page.getByRole('dialog', { name: 'Record result' })).toHaveCount(0);
+  // Back at setup with the same players, deck and "you".
+  await expect(page.getByLabel('Deck Ana is playing')).toHaveValue(/.+/);
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('dialog', { name: 'Record result' })).toContainText('Record this game first?');
+  await page.getByRole('button', { name: "Don't record" }).click();
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
+
+  await page.goto('/');
+  await expect(page.locator('.deck-tile', { hasText: 'Oracle Combo' }).locator('.tile-record')).toContainText('1–0 · 100% won');
+
+  await page.goto(deckUrl);
+  const tabs = page.locator('.mobile-tabs');
+  if (await tabs.isVisible()) await tabs.getByRole('button', { name: 'Metrics' }).click();
+  const metrics = page.locator('.details-panel');
+  await expect(metrics).toContainText('Win rate');
+  await expect(metrics).toContainText('Wins on turn 2 on average');
+  await expect(metrics).toContainText("Thassa's Oracle");
+
+  await metrics.getByRole('button', { name: '+ Add result' }).click();
+  const modal = page.locator('.modal', { hasText: 'Add a result' });
+  await modal.getByRole('radio', { name: 'Lost' }).click();
+  await modal.getByLabel('How the game ended').selectOption('poison');
+  await modal.getByLabel('Players in the game').fill('4');
+  await modal.getByRole('button', { name: 'Save result' }).click();
+  await expect(metrics.locator('.section-meta').first()).toBeVisible();
+  await expect(metrics).toContainText('1–1 · 50%');
+  await expect(metrics).toContainText('How it loses');
+  await metrics.locator('.detail-section', { hasText: 'Win rate' }).screenshot({ path: 'test-results/winrate-metrics.png' });
+  expect(errors).toEqual([]);
+});

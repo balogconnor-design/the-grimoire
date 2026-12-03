@@ -3,12 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { recordChanges } from './deckHistory';
 import type { ThemeChoice } from './themes';
 import type { Background, Game } from './game';
-import type { AppNotification, CollectionItem, Deck, DeckSnapshot, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
+import type { AppNotification, CollectionItem, Deck, DeckSnapshot, GameResult, GlobalCardTags, PriceSnapshot, PurchasedDeck, SaleRecord, SavedSearch, WatchItem } from '../types';
 
 // Internal name: renaming it makes existing data unreadable. Keep "deckforge".
 const DB_NAME = 'deckforge';
-const DB_VERSION = 7;
-export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'game', 'images', 'notifications', 'meta'] as const;
+const DB_VERSION = 8;
+export const STORES = ['decks', 'collection', 'watchlist', 'sales', 'prices', 'searches', 'owneddecks', 'cardtags', 'decksnaps', 'game', 'images', 'notifications', 'gameresults', 'meta'] as const;
 export type StoreName = (typeof STORES)[number];
 
 type UpgradeStep = (d: IDBPDatabase) => void;
@@ -22,7 +22,7 @@ const ensureStores: UpgradeStep = (d) => {
 
 /**
  * Schema upgrade steps, keyed by the version they upgrade TO. Opening runs every step after the
- * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots); v6 added 'game' (life tracker game in progress) and 'images' (uploaded panel backgrounds); v7 added 'notifications' (watchlist alert inbox). Add a step here (and bump
+ * stored version, in order. v1 had only 'decks'; v2/v3 added the rest; v4 added 'cardtags' (global tags); v5 added 'decksnaps' (deck snapshots); v6 added 'game' (life tracker game in progress) and 'images' (uploaded panel backgrounds); v7 added 'notifications' (watchlist alert inbox); v8 added 'gameresults' (win-rate tracker). Add a step here (and bump
  * DB_VERSION) only when the schema itself changes.
  */
 export const UPGRADES: Record<number, UpgradeStep> = {
@@ -33,6 +33,7 @@ export const UPGRADES: Record<number, UpgradeStep> = {
   5: ensureStores,
   6: ensureStores,
   7: ensureStores,
+  8: ensureStores,
 };
 
 // ---------- Connection status (upgrades across tabs) ----------
@@ -289,7 +290,10 @@ export const snapshotsT = createTable<DeckSnapshot>('decksnaps', (a, b) => b.cre
 /** Watchlist alert inbox (newest first). */
 export const notificationsT = createTable<AppNotification>('notifications', (a, b) => b.createdAt - a.createdAt);
 
-export const TABLES = [decksT, collectionT, watchT, salesT, pricesT, searchesT, ownedDecksT, globalTagsT, snapshotsT, notificationsT];
+/** Win-rate tracker: games played with your decks (newest first). */
+export const gameResultsT = createTable<GameResult>('gameresults', (a, b) => b.playedAt - a.playedAt || b.createdAt - a.createdAt);
+
+export const TABLES = [decksT, collectionT, watchT, salesT, pricesT, searchesT, ownedDecksT, globalTagsT, snapshotsT, notificationsT, gameResultsT];
 
 // ---------- Settings (meta store, key/value) ----------
 
@@ -511,11 +515,12 @@ export function updateDeck(id: string, fn: (d: Deck) => Deck | void) {
   saveDeck(result).catch(() => undefined); // failure already reported + reloaded
 }
 
-/** Delete a deck and its snapshots, and release the collection copies committed to it, in one transaction. */
+/** Delete a deck, its snapshots and game results, and release the collection copies committed to it, in one transaction. */
 export async function deleteDeck(id: string) {
-  await transact(['decks', 'collection', 'decksnaps'], async (tx) => {
+  await transact(['decks', 'collection', 'decksnaps', 'gameresults'], async (tx) => {
     tx.delete('decks', id);
     for (const s of await tx.getAll<DeckSnapshot>('decksnaps')) if (s.deckId === id) tx.delete('decksnaps', s.id);
+    for (const r of await tx.getAll<GameResult>('gameresults')) if (r.deckId === id) tx.delete('gameresults', r.id);
     for (const i of await tx.getAll<CollectionItem>('collection')) {
       if (!i.allocations?.[id]) continue;
       const allocations = { ...i.allocations };

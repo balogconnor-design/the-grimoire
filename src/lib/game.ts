@@ -51,6 +51,16 @@ export interface Player {
   counters: Record<string, number>;
   tokens: Token[];
   background?: Background;
+  /** The saved deck this player is playing (picked at setup), for the win-rate tracker. */
+  deckId?: string;
+}
+
+/** Whose turn it is. `round` goes up each time play passes back around the table (turn 1 = everyone's first turn). */
+export interface TurnState {
+  player: string;
+  round: number;
+  /** Individual turns taken so far, counting the one in progress. */
+  total: number;
 }
 
 /** The part of a game that undo/redo restores. */
@@ -60,6 +70,8 @@ export interface GameCore {
   initiative?: string;
   /** Opposing commanders that deal commander damage without being players (1-player games). */
   opponents?: Opponent[];
+  /** Set once "Pass turn" is used; before that it's turn 1 of the first player (see currentTurn). */
+  turn?: TurnState;
 }
 
 export interface Game extends GameCore {
@@ -70,6 +82,8 @@ export interface Game extends GameCore {
   started: boolean;
   /** Picked by "Who goes first" (not an undoable action). */
   firstPlayer?: string;
+  /** The player who is "you": their result is recorded against their deck (lib/results.ts). */
+  you?: string;
   past: GameCore[];
   future: GameCore[];
   /** Last undoable action, for grouping rapid repeated taps into one undo step. */
@@ -108,7 +122,7 @@ export function newGame(players: number, startingLife: number, now = Date.now())
   };
 }
 
-const core = (g: Game): GameCore => ({ players: g.players, monarch: g.monarch, initiative: g.initiative, opponents: g.opponents });
+const core = (g: Game): GameCore => ({ players: g.players, monarch: g.monarch, initiative: g.initiative, opponents: g.opponents, turn: g.turn });
 
 /**
  * Apply an undoable change. `key` names the control (e.g. "life:<player>"): repeated changes with the
@@ -284,6 +298,40 @@ export function setBackground(g: Game, playerId: string, background: Background 
   return edit(g, (x) => ({ ...x, players: x.players.map((p) => (p.id === playerId ? { ...p, background } : p)) }), now);
 }
 
+// ---------- Turns ----------
+
+/** Seats in turn order, starting with whoever went first. */
+const turnOrder = (g: GameCore & { firstPlayer?: string }) => {
+  const start = Math.max(0, g.players.findIndex((p) => p.id === g.firstPlayer));
+  return [...g.players.slice(start), ...g.players.slice(0, start)];
+};
+
+/** Whose turn it is (turn 1 of the first player until "Pass turn" is first used). */
+export function currentTurn(g: Game): TurnState | undefined {
+  if (g.turn && g.players.some((p) => p.id === g.turn!.player)) return g.turn;
+  const first = turnOrder(g).find((p) => !p.eliminated);
+  return first ? { player: first.id, round: 1, total: 1 } : undefined;
+}
+
+/** True once turns have actually been passed, so the turn number means something. */
+export const turnsTracked = (g: Game) => (g.turn?.total ?? 1) > 1;
+
+/** The next player still in the game takes their turn; going back around the table starts a new round. */
+export function passTurn(g: Game, now?: number): Game {
+  const cur = currentTurn(g);
+  if (!cur) return g;
+  const order = turnOrder(g);
+  const at = order.findIndex((p) => p.id === cur.player);
+  for (let step = 1; step <= order.length; step++) {
+    const i = (at + step) % order.length;
+    if (order[i].eliminated) continue;
+    const turn: TurnState = { player: order[i].id, round: cur.round + (i <= at ? 1 : 0), total: cur.total + 1 };
+    // Its own key each time: every pass is a separate undo step.
+    return act(g, `turn:${turn.total}`, (c) => ({ ...c, turn }), now);
+  }
+  return g;
+}
+
 // ---------- Setup ----------
 
 export function setPlayerCount(g: Game, n: number): Game {
@@ -306,6 +354,13 @@ export const renamePlayer = (g: Game, playerId: string, name: string) =>
 export const setCommanders = (g: Game, playerId: string, commanders: GameCommander[]) =>
   edit(g, (x) => ({ ...x, players: x.players.map((p) => (p.id === playerId ? { ...p, commanders: commanders.slice(0, 2), casts: [] } : p)) }));
 
+/** Link a saved deck to a player (undefined unlinks it). */
+export const setDeck = (g: Game, playerId: string, deckId: string | undefined) =>
+  edit(g, (x) => ({ ...x, players: x.players.map((p) => (p.id === playerId ? { ...p, deckId } : p)) }));
+
+/** Mark a player as "you" (only one at a time; undefined clears it). */
+export const setYou = (g: Game, playerId: string | undefined) => edit(g, (x) => ({ ...x, you: playerId }));
+
 /** Pick a random active player to go first. `random` is injectable for tests. */
 export function pickFirstPlayer(g: Game, random = Math.random): Game {
   const active = g.players.filter((p) => !p.eliminated);
@@ -316,7 +371,7 @@ export function pickFirstPlayer(g: Game, random = Math.random): Game {
 
 /** Start play: everyone at starting life, with a clean history. */
 export const startGame = (g: Game, now = Date.now()): Game => ({
-  ...g, started: true, past: [], future: [], last: undefined, updatedAt: now,
+  ...g, started: true, past: [], future: [], last: undefined, turn: undefined, updatedAt: now,
   players: g.players.map((p) => ({ ...p, life: g.startingLife })),
 });
 
@@ -324,8 +379,9 @@ export const startGame = (g: Game, now = Date.now()): Game => ({
 export function rematch(g: Game, now = Date.now()): Game {
   return {
     ...newGame(g.players.length, g.startingLife, now),
-    players: g.players.map((p) => ({ ...newPlayer(0, g.startingLife), id: p.id, name: p.name, commanders: p.commanders, background: p.background })),
+    players: g.players.map((p) => ({ ...newPlayer(0, g.startingLife), id: p.id, name: p.name, commanders: p.commanders, background: p.background, deckId: p.deckId })),
     opponents: g.opponents,
+    you: g.you,
   };
 }
 
