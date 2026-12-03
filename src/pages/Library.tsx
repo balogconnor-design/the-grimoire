@@ -19,6 +19,7 @@ import { FavStar, Tag, TagList } from '../components/TagEditor';
 import { navigate } from '../lib/router';
 import { useAllDeckTags, usePool } from '../lib/hooks';
 import { ownedPriceSkips, type DeckCoverage } from '../lib/ownership';
+import { pctText, recordText, recordTitle, useDeckRecords } from '../lib/results';
 
 type StatusFilter = 'all' | 'in-progress' | 'finished';
 const BOARD_LABEL = { main: 'Main', side: 'Sideboard', maybe: 'Maybe' } as const;
@@ -158,6 +159,7 @@ function DeckTile({ deck, matches, coverage, snaps, onTagClick }: { deck: Deck; 
   const cmd = commanderEntry(deck);
   const count = boardCount(deck, 'main');
   const legal = useMemo(() => validateDeck(deck).legal, [deck]);
+  const games = useDeckRecords().get(deck.id);
   const cover = cmd?.card ?? [...deck.entries].sort((a, b) => (b.card.prices?.usd ? parseFloat(b.card.prices.usd) : 0) - (a.card.prices?.usd ? parseFloat(a.card.prices.usd) : 0))[0]?.card;
   // Colours the deck casts: front-face casting costs only (not colour identity). See lib/deckColors.ts.
   const shares = useMemo(() => colorShares(frontPips(deck)), [deck]);
@@ -192,6 +194,11 @@ function DeckTile({ deck, matches, coverage, snaps, onTagClick }: { deck: Deck; 
           </span>
         </div>
         <div className="progress thin"><div className="progress-fill" style={{ width: `${pct}%` }} /></div>
+        {games && games.games > 0 && (
+          <div className="tile-record small" title={recordTitle(games)}>
+            <span className="tile-record-label">Record</span> <b>{recordText(games)}</b> · {pctText(games)} won
+          </div>
+        )}
         {coverage && coverage.totalNeed > 0 && (
           <div className="tile-own small" title="Copies available from your collection (shared pool)">
             <span className={`own-dot ${coverage.complete ? 'full' : coverage.covered ? 'part' : 'none'}`} aria-hidden />

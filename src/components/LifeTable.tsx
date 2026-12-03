@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { BADGE_COUNTERS, changeLife, LETHAL_POISON, redo, rematch, undo, warnings, type Background, type Game, type Player } from '../lib/game';
-import { getImage, pruneImages, setSettings, useSettings } from '../lib/store';
+import {
+  BADGE_COUNTERS, changeLife, currentTurn, LETHAL_POISON, passTurn, redo, rematch, setDeck, setYou, turnsTracked, undo, warnings, type Background, type Game, type Player,
+} from '../lib/game';
+import { gameResultId, suggestResult } from '../lib/results';
+import { gameResultsT, getImage, pruneImages, setSettings, useSettings } from '../lib/store';
+import { ResultForm, saveResult } from './WinRate';
 import { contrast, mix } from '../lib/themes';
 import { BackgroundPicker, panelBackground, PlayerTools } from './LifeTools';
 import { LifeNumberStyle } from './LifeNumberStyle';
@@ -86,7 +90,13 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
 }) {
   const portrait = usePortrait();
   useWakeLock();
-  const [menu, setMenu] = useState<false | 'main' | 'table' | 'numbers'>(false);
+  const [menu, setMenu] = useState<false | 'main' | 'table' | 'numbers' | 'result'>(false);
+  // What to do once the result is recorded (or skipped): a rematch or a new game.
+  const [after, setAfter] = useState<(() => void) | null>(null);
+  const recorded = !!gameResultsT.useOne(gameResultId(game.id));
+  const tracked = !!game.you || game.players.some((p) => p.deckId);
+  const turn = currentTurn(game);
+  const showTurn = turnsTracked(game);
   const settings = useSettings();
   const table = settings.lifeTableBackground ?? { kind: 'theme' as const };
   const tablePicture = useImageUrl(table.kind === 'image' ? table.imageId : undefined);
@@ -105,6 +115,17 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
     ref.current = fn(ref.current); // two changes before the next render still both count
     onChange(ref.current);
   };
+  /** Before a rematch or new game, offer to record a tracked game that isn't recorded yet. */
+  const thenRecord = (next: () => void) => {
+    if (tracked && !recorded) { setAfter(() => next); setMenu('result'); }
+    else { setMenu(false); next(); }
+  };
+  const closeResult = (proceed: boolean) => {
+    setMenu(false);
+    const next = after;
+    setAfter(null);
+    if (proceed) next?.();
+  };
 
   return (
     <div className="life-table" style={{ ...lifeNumberVars(settings.lifeFont, settings.lifeColor), gridTemplateAreas: areas, background: table.kind === 'color' ? table.color : table.kind === 'gradient' ? `linear-gradient(135deg, ${table.from}, ${table.to})` : undefined }}>
@@ -112,7 +133,7 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
       {game.players.map((p, i) => (
         <div key={p.id} className="life-seat" style={{ gridArea: seats[i].area }}>
           <PlayerPanel
-            player={p} rotate={seats[i].rotate} first={game.firstPlayer === p.id && game.past.length === 0}
+            player={p} rotate={seats[i].rotate} first={game.firstPlayer === p.id && game.past.length === 0} active={showTurn && game.players.length > 1 && turn?.player === p.id}
             onLife={(d) => apply((g) => changeLife(g, p.id, d))} seeThrough={hasTable}
             extras={<PlayerTools game={game} player={p} apply={apply} rotate={seats[i].rotate} />}
           />
@@ -123,6 +144,10 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
         <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo">↶</button>
         <button className="life-center-btn main" onClick={() => setMenu('main')} aria-label="Game menu">☰</button>
         <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo">↷</button>
+        <button className="life-center-btn turn" onClick={() => apply(passTurn)} aria-label={`Pass turn (turn ${turn?.round ?? 1} now)`} title="Pass turn">
+          <span className="life-turn-label" aria-hidden>Turn</span>
+          <span aria-hidden>{turn?.round ?? 1}</span>
+        </button>
       </div>
       {menu === 'table' && (
         <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
@@ -144,13 +169,25 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
           </div>
         </div>
       )}
+      {menu === 'result' && (
+        <div className="life-menu-backdrop" onClick={() => closeResult(false)}>
+          <div className="life-menu life-menu-wide panel" role="dialog" aria-label="Record result" onClick={(e) => e.stopPropagation()}>
+            <h4>{after ? 'Record this game first?' : 'Record result'}</h4>
+            <p className="muted small">Saved to your deck's win rate (deck page → Metrics), and shown on its tile.</p>
+            <RecordGame game={game} apply={apply} onDone={() => closeResult(true)} onCancel={() => closeResult(false)} onSkip={after ? () => closeResult(true) : undefined} />
+          </div>
+        </div>
+      )}
       {menu === 'main' && (
         <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
           <div className="life-menu panel" role="dialog" aria-label="Game menu" onClick={(e) => e.stopPropagation()}>
+            {tracked && !recorded && <button className="btn btn-primary" onClick={() => setMenu('result')}>Record result…</button>}
+            {recorded && <button className="btn" onClick={() => setMenu('result')}>✓ Result recorded · Edit…</button>}
+            {!tracked && <button className="btn" onClick={() => setMenu('result')}>Record result…</button>}
             <button className="btn" onClick={() => setMenu('table')}>Table background…</button>
             <button className="btn" onClick={() => setMenu('numbers')}>Life numbers…</button>
-            <button className="btn" onClick={() => { setMenu(false); apply(rematch); }}>Rematch (same players)</button>
-            <button className="btn" onClick={() => { setMenu(false); onNewGame(); }}>New game</button>
+            <button className="btn" onClick={() => thenRecord(() => apply(rematch))}>Rematch (same players)</button>
+            <button className="btn" onClick={() => thenRecord(onNewGame)}>New game</button>
             <button className="btn" onClick={() => { setMenu(false); onExit(); }}>Back to The Grimoire</button>
             <p className="muted small">The game is saved as you play. Come back to the Life tracker to resume it.</p>
             <button className="btn btn-ghost" onClick={() => setMenu(false)}>Close</button>
@@ -158,6 +195,43 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** The result form for this game: who "you" are, then the result (pre-filled from the table). */
+function RecordGame({ game, apply, onDone, onCancel, onSkip }: {
+  game: Game; apply: (fn: (g: Game) => Game) => void; onDone: () => void; onCancel: () => void; onSkip?: () => void;
+}) {
+  const existing = gameResultsT.useOne(gameResultId(game.id));
+  const solo = game.players.length === 1;
+  const [you, setYouId] = useState(game.you ?? (solo ? game.players[0].id : game.players.find((p) => p.deckId)?.id) ?? '');
+  const draft = existing && you === game.you ? { ...existing, opponents: existing.opponents ?? [] } : suggestResult(game, you || undefined);
+  const top = !solo && (
+    <label className="gr-field">
+      <span className="label">Who are you?</span>
+      <select className="input input-sm" value={you} onChange={(e) => setYouId(e.target.value)} aria-label="Who are you?">
+        <option value="">Choose your player…</option>
+        {game.players.map((p) => <option key={p.id} value={p.id}>{p.name}{p.commanders.length ? ` (${p.commanders.map((c) => c.name).join(' + ')})` : ''}</option>)}
+      </select>
+    </label>
+  );
+  const save = (v: Parameters<typeof saveResult>[0]) => {
+    void saveResult(v, existing, gameResultId(game.id), 'tracker');
+    // Remember who you are and your deck, so a rematch records the same way.
+    apply((g) => {
+      let x = g;
+      if (you && x.you !== you) x = setYou(x, you);
+      if (you && x.players.find((p) => p.id === you)?.deckId !== v.deckId) x = setDeck(x, you, v.deckId);
+      return x;
+    });
+    onDone();
+  };
+  return (
+    <ResultForm
+      key={you} initial={draft} playedAt={existing?.playedAt} notes={existing?.notes} chooseDeck top={top}
+      saveLabel={existing ? 'Update result' : 'Save result'} onSave={save} onCancel={onCancel} onSkip={onSkip}
+      onDelete={existing ? () => { void gameResultsT.remove(existing.id).catch(() => undefined); onCancel(); } : undefined}
+    />
   );
 }
 
@@ -221,8 +295,10 @@ function CounterBadges({ player: p }: { player: Player }) {
   );
 }
 
-function PlayerPanel({ player: p, rotate, first, onLife, extras, seeThrough }: {
+function PlayerPanel({ player: p, rotate, first, active, onLife, extras, seeThrough }: {
   player: Player; rotate: Seat['rotate']; first: boolean; onLife: (d: number) => void; extras?: ReactNode;
+  /** It's this player's turn (shown once "Pass turn" has been used). */
+  active?: boolean;
   /** A table background is set: a panel without its own background lets it show through, darkened. */
   seeThrough?: boolean;
 }) {
@@ -244,12 +320,12 @@ function PlayerPanel({ player: p, rotate, first, onLife, extras, seeThrough }: {
     background: bg.kind === 'color' ? bg.color : bg.kind === 'gradient' ? `linear-gradient(135deg, ${bg.from}, ${bg.to})` : clear ? 'rgba(0, 0, 0, 0.45)' : undefined,
   };
   return (
-    <section className={`life-panel ${tone} ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
+    <section className={`life-panel ${tone} ${p.eliminated ? 'out' : ''} ${first ? 'first' : ''} ${active ? 'turn' : ''} ${warn.length ? 'warn' : ''}`} style={style} aria-label={`${p.name}: ${p.life} life`}>
       {picture && <div className="life-panel-art" style={{ backgroundImage: `url("${picture}")` }} />}
       <button className="life-tap minus" aria-label={`${p.name} minus 1 life (hold for 10)`} {...hold(-1)}><span aria-hidden>−</span></button>
       <button className="life-tap plus" aria-label={`${p.name} plus 1 life (hold for 10)`} {...hold(1)}><span aria-hidden>+</span></button>
       <div className="life-panel-info">
-        <span className="life-name truncate">{p.name}{first && <span className="life-first-badge">Goes first</span>}</span>
+        <span className="life-name truncate">{p.name}{first && <span className="life-first-badge">Goes first</span>}{active && !first && <span className="life-first-badge">Their turn</span>}</span>
         <span className="life-total">{p.life}</span>
         <CounterBadges player={p} />
         <span className={`life-delta ${delta ? 'on' : ''} ${delta < 0 ? 'down' : 'up'}`} aria-live="polite">{delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : ''}</span>

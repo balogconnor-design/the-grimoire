@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makeBackup, parseBackup, planMerge, restoreBackup } from '../src/lib/backup';
+import { BACKUP_VERSION, makeBackup, parseBackup, planMerge, restoreBackup } from '../src/lib/backup';
 import { newGame } from '../src/lib/game';
 import { allImages, getImage, getSettings, loadSavedGame, notificationsT, putImage, saveGame, setSettings, watchT } from '../src/lib/store';
 import type { AppNotification, WatchItem } from '../src/types';
@@ -33,7 +33,7 @@ describe('backup v2', () => {
   it('still reads a version 1 backup (no notifications, game or images)', () => {
     const v1 = { app: 'deckforge', version: 1, exportedAt: '2026-11-01T00:00:00Z', decks: [], collection: [], settings: {} };
     const { backup, summary } = parseBackup(JSON.stringify(v1));
-    expect(backup.version).toBe(2);
+    expect(backup.version).toBe(BACKUP_VERSION);
     expect(backup.notifications).toEqual([]);
     expect(backup.game).toBeNull();
     expect(summary.images).toBe(0);

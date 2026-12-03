@@ -180,7 +180,7 @@ export function BackupModal({ items: only, selectedCount, initialTab = 'export',
                 <li>{pending.summary.collection} collection lots ({pending.summary.copies} cards)</li>
                 <li>{pending.summary.watchlist} watchlist · {pending.summary.sales} transactions · {pending.summary.ownedDecks} purchased decks · {pending.summary.searches} saved searches · {pending.summary.globalTags} globally tagged cards · {pending.summary.deckSnapshots} deck snapshots</li>
                 <li>{pending.summary.prices} days of price history</li>
-                <li>{pending.summary.notifications} notifications · {pending.summary.game ? 'a life tracker game' : 'no life tracker game'}{pending.summary.images ? ` · ${pending.summary.images} uploaded picture${pending.summary.images === 1 ? '' : 's'}` : ''}</li>
+                <li>{pending.summary.notifications} notifications · {pending.summary.gameResults} game results · {pending.summary.game ? 'a life tracker game' : 'no life tracker game'}{pending.summary.images ? ` · ${pending.summary.images} uploaded picture${pending.summary.images === 1 ? '' : 's'}` : ''}</li>
               </ul>
               <div className="restore-modes" role="radiogroup" aria-label="How to restore">
                 <label className="radio">
@@ -210,7 +210,7 @@ const DROPPED_LABEL: [keyof BackupSummary['dropped'], string][] = [
   ['decks', 'decks'], ['deckCards', 'deck cards'], ['collection', 'collection lots'], ['watchlist', 'watchlist items'],
   ['sales', 'transactions'], ['prices', 'price-history days'], ['searches', 'saved searches'], ['ownedDecks', 'purchased decks'],
   ['globalTags', 'global tags'],
-  ['deckSnapshots', 'deck snapshots'],
+  ['deckSnapshots', 'deck snapshots'], ['notifications', 'notifications'], ['images', 'pictures'], ['gameResults', 'game results'],
 ];
 
 /** Which records were left out of the restore because they were incomplete or invalid. */
