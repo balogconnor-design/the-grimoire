@@ -5,9 +5,11 @@ import {
   collectionT, decksT, pricesT, salesT, setSettings, useSettings, watchT,
 } from '../lib/store';
 import {
-  allocatedQty, bulkUpdate, computePL, deleteItems, FINISH_LABEL, finishPrice, freeQty, INTENTS, intentLabel, isForSale,
-  itemPL, itemUnitValue, printBadges, realizedPL, refreshCollectionPrices, trendPct, valueSeries, priceSeries,
+  allocatedQty, bulkUpdate, clampAllocations, computePL, deleteItems, FINISH_LABEL, finishPrice, freeQty, INTENTS, intentLabel, isForSale,
+  itemPL, itemUnitValue, printBadges, realizedPL, refreshCollectionPrices, trendPct, updateItem, valueSeries, priceSeries,
 } from '../lib/collection';
+import { checkLotAlerts, hasLotAlert } from '../lib/alerts';
+import { CollectionStats } from './CollectionStats';
 import { buildBuyList, wantList, type BuyLine } from '../lib/ownership';
 import { parseQuery } from '../lib/query';
 import { searchCards } from '../lib/scryfall';
@@ -35,6 +37,7 @@ import { FavoritesTab } from './FavoritesTab';
 export type { CollectionTab };
 const TABS: { id: CollectionTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'stats', label: 'Stats' },
   { id: 'inventory', label: 'Inventory' },
   { id: 'favorites', label: '★ Favorites' },
   { id: 'decks', label: 'Purchased decks' },
@@ -46,6 +49,12 @@ const TABS: { id: CollectionTab; label: string }[] = [
 
 const quoteTag = (t: string) => (/\s/.test(t) ? `"${t}"` : t);
 
+/**
+ * The inventory search, kept outside the page: each collection tab is its own route, and App remounts the
+ * page on every route change, so a jump such as Overview → "All →" or a Stats row would otherwise arrive empty.
+ */
+let savedInvQuery = '';
+
 export function CollectionPage({ tab }: { tab: CollectionTab }) {
   const items = collectionT.useAll();
   const loaded = collectionT.useLoaded();
@@ -53,7 +62,8 @@ export function CollectionPage({ tab }: { tab: CollectionTab }) {
   const [adding, setAdding] = useState(false);
   const [exporting, setExporting] = useState<CollectionItem[] | null>(null);
   const [refreshing, setRefreshing] = useState<string | null>(null);
-  const [invQuery, setInvQuery] = useState('');
+  const [invQuery, setInvQueryState] = useState(savedInvQuery);
+  const setInvQuery = (q: string) => { savedInvQuery = q; setInvQueryState(q); };
   const toast = useToast();
   // On narrow screens the tab strip scrolls sideways: keep the current tab in view.
   const tabsRef = useRef<HTMLElement>(null);
@@ -65,7 +75,9 @@ export function CollectionPage({ tab }: { tab: CollectionTab }) {
     setRefreshing('Starting…');
     try {
       const n = await refreshCollectionPrices((d, t) => setRefreshing(`${d}/${t}`));
-      toast(n ? `Updated prices for ${n} printings` : 'Nothing to refresh yet', 'success');
+      // Lots with price alerts are checked against the new prices straight away.
+      const alerts = n ? await checkLotAlerts().catch(() => 0) : 0;
+      toast(n ? `Updated prices for ${n} printings${alerts ? ` · ${alerts} new price alert${alerts === 1 ? '' : 's'} in 🔔` : ''}` : 'Nothing to refresh yet', 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -103,6 +115,7 @@ export function CollectionPage({ tab }: { tab: CollectionTab }) {
       {!loaded ? <div className="loading">Loading collection…</div> : (
         <>
           {tab === 'overview' && <Overview onAdd={() => setAdding(true)} showInInventory={showInInventory} />}
+          {tab === 'stats' && <CollectionStats onAdd={() => setAdding(true)} showInInventory={showInInventory} />}
           {tab === 'inventory' && <Inventory query={invQuery} setQuery={setInvQuery} onExport={(sel) => setExporting(sel)} onAdd={() => setAdding(true)} />}
           {tab === 'favorites' && <FavoritesTab />}
           {tab === 'buy' && <BuyList />}
@@ -312,7 +325,28 @@ function MoverList({ rows, onOpen, empty }: { rows: { i: CollectionItem; diff: n
 
 // ======================= Inventory =======================
 
-type SortKey = 'name' | 'value' | 'unit' | 'pl' | 'pct' | 'trend' | 'qty' | 'added' | 'set' | 'paid';
+type SortKey = 'name' | 'value' | 'unit' | 'pl' | 'pct' | 'trend' | 'qty' | 'added' | 'set' | 'paid' | 'acquired' | 'rarity';
+
+/** Optional inventory columns (Card is always shown). The choice is remembered in this browser. */
+export type InvColumn = 'print' | 'qty' | 'paid' | 'market' | 'value' | 'pl' | 'trend' | 'status' | 'condition' | 'acquired' | 'source' | 'rarity' | 'tags' | 'decks' | 'alerts' | 'notes';
+export const INV_COLUMNS: { id: InvColumn; label: string }[] = [
+  { id: 'print', label: 'Print' }, { id: 'qty', label: 'Qty' }, { id: 'paid', label: 'Paid' }, { id: 'market', label: 'Market' },
+  { id: 'value', label: 'Value' }, { id: 'pl', label: 'Gain / loss' }, { id: 'trend', label: '7d' }, { id: 'status', label: 'Status' },
+  { id: 'condition', label: 'Condition' }, { id: 'acquired', label: 'Acquired' }, { id: 'source', label: 'Source' }, { id: 'rarity', label: 'Rarity' },
+  { id: 'tags', label: 'Tags' }, { id: 'decks', label: 'In decks' }, { id: 'alerts', label: 'Alerts' }, { id: 'notes', label: 'Notes' },
+];
+export const DEFAULT_INV_COLUMNS: InvColumn[] = ['print', 'qty', 'paid', 'market', 'value', 'pl', 'trend', 'status'];
+const COLS_KEY = 'grimoire.inventoryColumns';
+export function loadInvColumns(): InvColumn[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLS_KEY) ?? 'null');
+    if (Array.isArray(v)) return INV_COLUMNS.map((c) => c.id).filter((id) => v.includes(id));
+  } catch { /* unreadable: defaults */ }
+  return DEFAULT_INV_COLUMNS;
+}
+const saveInvColumns = (cols: InvColumn[]) => { try { localStorage.setItem(COLS_KEY, JSON.stringify(cols)); } catch { /* only this session remembers */ } };
+const RARITY_RANK: Record<string, number> = { common: 0, uncommon: 1, rare: 2, mythic: 3, special: 4, bonus: 5 };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQuery: (q: string) => void; onExport: (items: CollectionItem[]) => void; onAdd: () => void }) {
   const items = collectionT.useAll();
@@ -329,6 +363,9 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
   const [tagging, setTagging] = useState<CollectionItem | null>(null);
   const [selling, setSelling] = useState<string[] | null>(null);
   const [trading, setTrading] = useState<string[] | null>(null);
+  const [cols, setColsState] = useState<InvColumn[]>(loadInvColumns);
+  const setCols = (c: InvColumn[]) => { setColsState(c); saveInvColumns(c); };
+  const show = (c: InvColumn) => cols.includes(c);
 
   const parsed = useMemo(() => parseQuery(query), [query]);
   const rows = useMemo(() => {
@@ -345,6 +382,8 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
         case 'trend': return trendPct(snaps, i.card, i.finish, 7) ?? -Infinity;
         case 'qty': return i.qty;
         case 'added': return i.addedAt;
+        case 'acquired': return i.acquiredAt ?? '';
+        case 'rarity': return RARITY_RANK[i.card.rarity] ?? -1;
       }
     };
     return filtered.sort((a, b) => {
@@ -397,7 +436,10 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
           <option value="paid">Sort: Price paid</option>
           <option value="set">Sort: Set</option>
           <option value="added">Sort: Recently added</option>
+          <option value="acquired">Sort: Acquired</option>
+          <option value="rarity">Sort: Rarity</option>
         </select>
+        <ColumnPicker cols={cols} onChange={setCols} />
       </div>
       <div className="tag-filter-row">
         {[['is:fav', '★ Favorites'], ['is:foil', 'Foil'], ['is:alt', 'Alt art'], ['is:gain', '▲ Gains'], ['is:loss', '▼ Losses'], ['is:forsale', 'For sale/trade'], ['is:unallocated', 'Not in a deck']].map(([q, l]) => (
@@ -429,14 +471,22 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
               <th className="cb"><input type="checkbox" checked={allOn} onChange={() => setSelected(allOn ? new Set() : new Set(rows.map((r) => r.id)))} aria-label="Select all" /></th>
               <th aria-label="Favorite" />
               <Th k="name">Card</Th>
-              <Th k="set">Print</Th>
-              <Th k="qty" num>Qty</Th>
-              <Th k="paid" num>Paid</Th>
-              <Th k="unit" num>Market</Th>
-              <Th k="value" num>Value</Th>
-              <Th k="pl" num>Gain / loss</Th>
-              <Th k="trend" num>7d</Th>
-              <th>Status</th>
+              {show('print') && <Th k="set">Print</Th>}
+              {show('qty') && <Th k="qty" num>Qty</Th>}
+              {show('paid') && <Th k="paid" num>Paid</Th>}
+              {show('market') && <Th k="unit" num>Market</Th>}
+              {show('value') && <Th k="value" num>Value</Th>}
+              {show('pl') && <Th k="pl" num>Gain / loss</Th>}
+              {show('trend') && <Th k="trend" num>7d</Th>}
+              {show('status') && <th>Status</th>}
+              {show('condition') && <th>Condition</th>}
+              {show('acquired') && <Th k="acquired">Acquired</Th>}
+              {show('source') && <th>Source</th>}
+              {show('rarity') && <Th k="rarity">Rarity</Th>}
+              {show('tags') && <th>Tags</th>}
+              {show('decks') && <th>In decks</th>}
+              {show('alerts') && <th>Alerts</th>}
+              {show('notes') && <th>Notes</th>}
               <th aria-label="Actions" />
             </tr>
           </thead>
@@ -460,25 +510,46 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
                       <span className="inv-sub">
                         {i.finish !== 'nonfoil' && <span className={`finish-badge ${i.finish}`}>{FINISH_LABEL[i.finish]}</span>}
                         {badges.map((b) => <span key={b} className="print-badge">{b}</span>)}
-                        {i.condition && <span className="cond-badge">{i.condition}</span>}
-                        <TagList groups={[{ scope: 'global', tags: globalTags.get(i.card.name) ?? [] }, { scope: 'collection', tags: i.tags }, { scope: 'scryfall', tags: stags.get(i.card.name) ?? [] }]} max={3} onTagClick={onTagClick} />
+                        {i.condition && !show('condition') && <span className="cond-badge">{i.condition}</span>}
+                        {hasLotAlert(i) && !show('alerts') && <span className="alert-badge" title={alertText(i)} aria-label={`Price alert: ${alertText(i)}`}>🔔</span>}
+                        {!show('tags') && <TagList groups={[{ scope: 'global', tags: globalTags.get(i.card.name) ?? [] }, { scope: 'collection', tags: i.tags }, { scope: 'scryfall', tags: stags.get(i.card.name) ?? [] }]} max={3} onTagClick={onTagClick} />}
                       </span>
                     </div>
                   </td>
-                  <td className="small"><span title={i.card.set_name}>{i.card.set.toUpperCase()}</span> <span className="muted">#{i.card.collector_number}</span></td>
-                  <td className="num">
-                    {i.qty}
-                    {alloc > 0 && <div className="muted tiny-label" title={Object.entries(i.allocations).map(([d, n]) => `${deckName(d)} ×${n}`).join('\n')}>{alloc} in decks</div>}
-                  </td>
-                  <td className="num">{formatUSD(i.purchasePrice)}</td>
-                  <td className="num">{formatUSD(unit)}</td>
-                  <td className="num"><b>{formatUSD(unit != null ? unit * i.qty : null)}</b></td>
-                  <td className="num"><PLBadge diff={pl.diff} pct={pl.pct} /></td>
-                  <td className="num"><Trend pct={trendPct(snaps, i.card, i.finish, 7)} /></td>
-                  <td>
-                    {i.intent && <span className={`intent intent-${i.intent}`}>{intentLabel(i.intent)}</span>}
-                    {i.targetPrice != null && <div className="muted tiny-label">target {formatUSD(i.targetPrice)}</div>}
-                  </td>
+                  {show('print') && <td className="small"><span title={i.card.set_name}>{i.card.set.toUpperCase()}</span> <span className="muted">#{i.card.collector_number}</span></td>}
+                  {show('qty') && (
+                    <td className="num" onClick={(e) => e.stopPropagation()}>
+                      <QtyEdit item={i} />
+                      {alloc > 0 && <div className="muted tiny-label" title={Object.entries(i.allocations).map(([d, n]) => `${deckName(d)} ×${n}`).join('\n')}>{alloc} in decks</div>}
+                    </td>
+                  )}
+                  {show('paid') && <td className="num">{formatUSD(i.purchasePrice)}</td>}
+                  {show('market') && <td className="num">{formatUSD(unit)}</td>}
+                  {show('value') && <td className="num"><b>{formatUSD(unit != null ? unit * i.qty : null)}</b></td>}
+                  {show('pl') && <td className="num"><PLBadge diff={pl.diff} pct={pl.pct} /></td>}
+                  {show('trend') && <td className="num"><Trend pct={trendPct(snaps, i.card, i.finish, 7)} /></td>}
+                  {show('status') && (
+                    <td>
+                      {i.intent && <span className={`intent intent-${i.intent}`}>{intentLabel(i.intent)}</span>}
+                      {i.targetPrice != null && <div className="muted tiny-label">target {formatUSD(i.targetPrice)}</div>}
+                    </td>
+                  )}
+                  {show('condition') && <td className="small">{i.condition ?? <span className="muted">—</span>}</td>}
+                  {show('acquired') && <td className="small nowrap">{i.acquiredAt ?? <span className="muted">—</span>}</td>}
+                  {show('source') && <td className="small">{i.source || <span className="muted">—</span>}</td>}
+                  {show('rarity') && <td className="small">{cap(i.card.rarity)}</td>}
+                  {show('tags') && (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <TagList groups={[{ scope: 'global', tags: globalTags.get(i.card.name) ?? [] }, { scope: 'collection', tags: i.tags }, { scope: 'scryfall', tags: stags.get(i.card.name) ?? [] }]} max={6} onTagClick={onTagClick} />
+                    </td>
+                  )}
+                  {show('decks') && (
+                    <td className="small">
+                      {alloc > 0 ? Object.entries(i.allocations).map(([d, n]) => <div key={d} className="truncate">{deckName(d) || 'Deleted deck'} ×{n}</div>) : <span className="muted">—</span>}
+                    </td>
+                  )}
+                  {show('alerts') && <td className="small">{hasLotAlert(i) ? alertText(i) : <span className="muted">—</span>}</td>}
+                  {show('notes') && <td className="small inv-notes">{i.notes || <span className="muted">—</span>}</td>}
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="row-actions">
                       <button className="icon-btn sm" title="Sell" aria-label={`Sell ${i.card.name}`} onClick={() => setSelling([i.id])}>$</button>
@@ -498,6 +569,68 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
       {tagging && <TagModal card={tagging.card} context={{ kind: 'collection', itemId: tagging.id }} onClose={() => setTagging(null)} />}
       {selling && <SellModal itemIds={selling} onClose={() => setSelling(null)} onDone={() => setSelected(new Set())} />}
       {trading && <TradeModal itemIds={trading} onClose={() => setTrading(null)} onDone={() => setSelected(new Set())} />}
+    </div>
+  );
+}
+
+/** "≤ $2.00 · ≥ $5.00": a lot's price alerts in short. */
+function alertText(i: CollectionItem) {
+  return [i.alertBelow != null ? `≤ ${formatUSD(i.alertBelow)}` : '', i.alertAbove != null ? `≥ ${formatUSD(i.alertAbove)}` : ''].filter(Boolean).join(' · ');
+}
+
+/** Quantity of a lot, changed in place: − / + or type a number (Enter or leaving the box saves; Esc undoes). */
+function QtyEdit({ item }: { item: CollectionItem }) {
+  const [text, setText] = useState<string | null>(null);
+  const setQty = (n: number) => {
+    const q = Math.max(1, Math.floor(n));
+    if (q === item.qty) return;
+    // Fewer copies than are committed to decks: the commitments shrink to fit (as when editing the lot).
+    void updateItem(item.id, (d) => { d.qty = q; clampAllocations(d); });
+  };
+  const commit = () => {
+    if (text == null) return;
+    const n = parseInt(text, 10);
+    if (Number.isFinite(n)) setQty(n);
+    setText(null);
+  };
+  return (
+    <span className="qty-edit">
+      <button type="button" className="icon-btn sm" disabled={item.qty <= 1} onClick={() => setQty(item.qty - 1)} aria-label={`One fewer ${item.card.name}`} title="One fewer">−</button>
+      <input className="input qty-input" type="number" min={1} inputMode="numeric" value={text ?? item.qty} aria-label={`Quantity of ${item.card.name}`}
+        onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { setText(null); (e.target as HTMLInputElement).blur(); } }} />
+      <button type="button" className="icon-btn sm" onClick={() => setQty(item.qty + 1)} aria-label={`One more ${item.card.name}`} title="One more">+</button>
+    </span>
+  );
+}
+
+/** "Columns" button: tick boxes for the inventory's optional columns. */
+function ColumnPicker({ cols, onChange }: { cols: InvColumn[]; onChange: (c: InvColumn[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const toggle = (id: InvColumn) => onChange(INV_COLUMNS.map((c) => c.id).filter((c) => (c === id ? !cols.includes(id) : cols.includes(c))));
+  return (
+    <div className="col-picker" ref={ref}>
+      <button className={`btn btn-sm ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true">▥ Columns</button>
+      {open && (
+        <div className="col-picker-menu" role="group" aria-label="Inventory columns">
+          <div className="muted tiny">Card is always shown.</div>
+          {INV_COLUMNS.map((c) => (
+            <label key={c.id} className="radio small">
+              <input type="checkbox" checked={cols.includes(c.id)} onChange={() => toggle(c.id)} /> {c.label}
+            </label>
+          ))}
+          <button className="link-btn small" onClick={() => onChange(DEFAULT_INV_COLUMNS)}>Reset columns</button>
+        </div>
+      )}
     </div>
   );
 }

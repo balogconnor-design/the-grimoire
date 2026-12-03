@@ -19,6 +19,9 @@ export interface ItemDraft {
   source?: string;
   intent?: Intent;
   targetPrice?: number;
+  /** Price alerts (per copy). */
+  alertBelow?: number;
+  alertAbove?: number;
   tags: string[];
   notes?: string;
   favorite: boolean;
@@ -39,6 +42,8 @@ export function ItemForm({ draft, onChange, showPrint = true }: { draft: ItemDra
   const [loadingPrints, setLoadingPrints] = useState(false);
   const [priceText, setPriceText] = useState(draft.purchasePrice?.toString() ?? '');
   const [targetText, setTargetText] = useState(draft.targetPrice?.toString() ?? '');
+  const [belowText, setBelowText] = useState(draft.alertBelow?.toString() ?? '');
+  const [aboveText, setAboveText] = useState(draft.alertAbove?.toString() ?? '');
   const customSource = draft.source != null && draft.source !== '' && !SOURCES.includes(draft.source);
   const [otherSource, setOtherSource] = useState(customSource);
   const allTags = useAllCollectionTags();
@@ -147,7 +152,20 @@ export function ItemForm({ draft, onChange, showPrint = true }: { draft: ItemDra
               onChange={(e) => { setTargetText(e.target.value); set({ targetPrice: numOrUndef(e.target.value) }); }} />
           </label>
         )}
+        <label className="if-field">
+          <span className="label">🔔 Alert if it drops to</span>
+          <input className="input" type="number" min={0} step="0.01" value={belowText} placeholder="no alert" aria-label="Alert if the price drops to"
+            onChange={(e) => { setBelowText(e.target.value); set({ alertBelow: numOrUndef(e.target.value) }); }} />
+        </label>
+        <label className="if-field">
+          <span className="label">🔔 Alert if it rises to</span>
+          <input className="input" type="number" min={0} step="0.01" value={aboveText} placeholder="no alert" aria-label="Alert if the price rises to"
+            onChange={(e) => { setAboveText(e.target.value); set({ alertAbove: numOrUndef(e.target.value) }); }} />
+        </label>
       </div>
+      {(draft.alertBelow != null || draft.alertAbove != null) && (
+        <p className="muted tiny">Price alerts compare this printing's market price{current != null ? ` (now ${formatUSD(current)})` : ''} and show in 🔔 when it crosses them, checked while the app is open.</p>
+      )}
 
       <div className="if-field">
         <span className="label">◈ Collection tags</span>

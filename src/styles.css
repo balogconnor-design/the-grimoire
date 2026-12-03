@@ -1681,3 +1681,44 @@ button.alert-row:hover { background: var(--panel-2); }
 .winrate-game { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: var(--fs-small); text-align: left; }
 .winrate-game:hover { background: var(--panel-2); }
 .winrate-game .truncate { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- Collection: inventory columns, inline quantity, price alerts ---------- */
+.col-picker { position: relative; }
+.col-picker .btn.on { border-color: var(--accent); color: var(--accent); }
+.col-picker-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 4px; min-width: 180px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
+.col-picker-menu .link-btn { align-self: flex-start; margin-top: 4px; }
+.qty-edit { display: inline-flex; align-items: center; gap: 2px; }
+.qty-edit .icon-btn.sm { border: 1px solid var(--border); }
+.qty-edit .icon-btn.sm:disabled { opacity: 0.35; cursor: default; }
+.qty-input { width: 44px; padding: 2px 4px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.qty-input::-webkit-outer-spin-button, .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.alert-badge { font-size: var(--fs-tiny); line-height: 1; }
+.inv-notes { max-width: 220px; white-space: normal; }
+@media (hover: none) { .qty-edit .icon-btn.sm { width: 32px; height: 32px; } .qty-input { width: 52px; } }
+
+/* ---------- Collection: Stats tab ---------- */
+.stats-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.stat-link { font-size: inherit; font-weight: inherit; color: inherit; max-width: 100%; }
+.sb-list { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
+.sb-row { display: grid; grid-template-columns: minmax(90px, 32%) 1fr auto; grid-template-areas: 'label track num' 'label track sub'; align-items: center; column-gap: 10px; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; font-size: var(--fs-small); }
+button.sb-row { cursor: pointer; }
+button.sb-row:hover { background: var(--panel-2); }
+button.sb-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sb-label { grid-area: label; }
+.sb-track { grid-area: track; height: 10px; border-radius: 0 4px 4px 0; border-left: 1px solid var(--border-strong); }
+.sb-bar { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); transition: width 0.25s; }
+.sb-num { grid-area: num; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sb-sub { grid-area: sub; text-align: right; font-size: var(--fs-tiny); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats-sets { grid-column: 1 / -1; }
+.coll-stats .curve { height: 150px; }
+
+/* ---------- Deck → collection checklist ---------- */
+.deck-add-tools { display: flex; align-items: center; gap: 12px; }
+.deck-add-list { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); }
+.deck-add-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--radius-sm); font-size: var(--fs-small); cursor: pointer; }
+.deck-add-row:hover { background: var(--panel); }
+.deck-add-row.off { opacity: 0.5; }
+.deck-add-row .truncate { flex: 1 1 auto; min-width: 0; }
+.deck-add-qty { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.deck-add-row .price { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (hover: none) { .deck-add-row { padding: 8px 6px; } }

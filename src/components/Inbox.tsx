@@ -7,7 +7,7 @@ import { KIND_LABEL, notificationDetail, OPEN_INBOX_EVENT } from '../lib/systemN
 import { isNativeApp } from '../lib/device';
 import { compareVersions } from '../lib/updates';
 import { UpdateInstall } from './UpdateInstall';
-import { notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
+import { collectionT, notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
 import type { AlertKind, AppNotification, Card } from '../types';
 
 
@@ -22,10 +22,10 @@ export function AlertToggles({ compact }: { compact?: boolean }) {
     </label>
   );
   return (
-    <div className={compact ? 'alert-toggles compact' : 'alert-toggles'} role="group" aria-label="Watchlist alerts">
+    <div className={compact ? 'alert-toggles compact' : 'alert-toggles'} role="group" aria-label="Price alerts">
       <label className={compact ? 'radio small' : 'settings-row settings-toggle'}>
         <input type="checkbox" checked={all} onChange={(e) => setSettings({ alertsAll: e.target.checked })} />
-        <span>{compact ? <b>Alerts</b> : <><b>All watchlist alerts</b><span className="muted small settings-help">Off stops every new alert; existing ones stay in the inbox.</span></>}</span>
+        <span>{compact ? <b>Alerts</b> : <><b>All price alerts</b><span className="muted small settings-help">Watchlist cards and collection lots. Off stops every new alert; existing ones stay in the inbox.</span></>}</span>
       </label>
       {one('alertBelow', 'below', 'Price drops to target')}
       {one('alertAbove', 'above', 'Price rises to target')}
@@ -72,8 +72,10 @@ function InboxModal({ onClose }: { onClose: () => void }) {
       else if (n.url) window.open(n.url, '_blank', 'noopener');
       return;
     }
-    const watched = watchT.all().find((w) => w.card.id === n.cardId)?.card;
-    if (watched) { setViewing(watched); return; }
+    const known = (n.lotId ? collectionT.get(n.lotId)?.card : undefined)
+      ?? watchT.all().find((w) => w.card.id === n.cardId)?.card
+      ?? collectionT.all().find((i) => i.card.id === n.cardId)?.card;
+    if (known) { setViewing(known); return; }
     try {
       const { found } = await getCollection([{ id: n.cardId }]);
       if (found[0]) setViewing(found[0]);
@@ -94,7 +96,7 @@ function InboxModal({ onClose }: { onClose: () => void }) {
           ) : <button className="link-btn small" onClick={() => setConfirmClear(true)} disabled={!list.length}>Clear all</button>}
         </div>
         {list.length === 0 ? (
-          <p className="empty">No notifications. Set targets on watchlist cards (Collection → Watchlist) to hear when prices reach them, or when a new printing comes out.</p>
+          <p className="empty">No notifications. Set targets on watchlist cards (Collection → Watchlist) or price alerts on cards you own (open a lot in Collection → Inventory) to hear when prices reach them, or when a new printing comes out.</p>
         ) : (
           <ul className="inbox-list">
             {list.map((n) => (

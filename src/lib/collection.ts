@@ -145,6 +145,8 @@ export interface NewItemInput {
   tags?: string[];
   intent?: Intent;
   targetPrice?: number;
+  alertBelow?: number;
+  alertAbove?: number;
   allocations?: Record<string, number>;
   notes?: string;
   favorite?: boolean;
@@ -165,6 +167,8 @@ export function makeItem(input: NewItemInput): CollectionItem {
     favorite: input.favorite ?? false,
     intent: input.intent,
     targetPrice: input.targetPrice,
+    ...(input.alertBelow != null ? { alertBelow: input.alertBelow } : {}),
+    ...(input.alertAbove != null ? { alertAbove: input.alertAbove } : {}),
     allocations: input.allocations ?? {},
     notes: input.notes,
     addedAt: now,
@@ -211,6 +215,9 @@ export async function addItemsTx(tx: Tx, inputs: NewItemInput[], opts: AddOpts =
       base.qty += item.qty;
       base.tags = [...new Set([...base.tags, ...item.tags])];
       for (const [d, n] of Object.entries(item.allocations)) base.allocations[d] = (base.allocations[d] ?? 0) + n;
+      // Alerts set while adding copies to an existing lot apply to that lot.
+      if (item.alertBelow != null) { base.alertBelow = item.alertBelow; delete base.crossed?.below; }
+      if (item.alertAbove != null) { base.alertAbove = item.alertAbove; delete base.crossed?.above; }
       out.set(base.id, base);
       lotId = base.id;
     } else {
