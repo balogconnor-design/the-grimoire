@@ -19,6 +19,7 @@ import { clearPendingImport, onCardSearchRequest, peekPendingImport, requestCard
 import { Modal } from '../components/Modal';
 import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
+import { DeckToCollectionModal } from '../components/AddCardsModal';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -31,6 +32,7 @@ export function DeckPage({ id }: { id: string }) {
   const [ie, setIe] = useState<'import' | 'export' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [history, setHistory] = useState(false);
+  const [toCollection, setToCollection] = useState(false);
   // Compare window: open with an optional starting B side ('snap:<id>' / 'deck:<id>').
   const [compare, setCompare] = useState<{ initial?: string } | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('deck');
@@ -131,6 +133,7 @@ export function DeckPage({ id }: { id: string }) {
           <button className="btn btn-sm" onClick={() => setCompare({})} title="Compare with a snapshot or another deck">Compare</button>
           <button className="btn btn-sm" onClick={() => setIe('import')}>Import</button>
           <button className="btn btn-sm" onClick={() => setIe('export')}>Export</button>
+          <button className="btn btn-sm" onClick={() => setToCollection(true)} title="Add this deck's cards to your collection">+ Collection</button>
           {confirmDelete ? (
             <>
               <span className="small">Delete this deck?</span>
@@ -173,6 +176,7 @@ export function DeckPage({ id }: { id: string }) {
 
       {history && <DeckHistoryModal deck={deck} onClose={() => setHistory(false)} onCompare={(snapId) => { setHistory(false); setCompare({ initial: `snap:${snapId}` }); }} />}
       {compare && <CompareModal deck={deck} initial={compare.initial} onClose={() => setCompare(null)} />}
+      {toCollection && <DeckToCollectionModal deck={deck} onClose={() => setToCollection(false)} />}
       {ie && <ImportExportModal deck={deck} initialTab={ie} onClose={() => setIe(null)} />}
       {imported && imported.missing.length > 0 && (
         <Modal onClose={closeImported} title="Import result">

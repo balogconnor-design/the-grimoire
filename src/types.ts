@@ -202,6 +202,13 @@ export interface CollectionItem {
   notes?: string;
   /** Lot came from a deck bought as a whole (precon, bulk deck purchase). */
   purchasedDeckId?: string;
+  /** Price alerts (per copy): notify when the market price drops to or below / rises to or above these. */
+  alertBelow?: number;
+  alertAbove?: number;
+  /** Alert thresholds currently crossed, so each alert fires once per crossing (as on WatchItem). */
+  crossed?: { below?: boolean; above?: boolean };
+  /** Price at the last alert check (the "was" price in an alert). */
+  lastPrice?: number | null;
   addedAt: number;
   updatedAt: number;
 }
@@ -258,7 +265,10 @@ export type AlertKind = 'below' | 'above' | 'printing' | 'update';
 export interface AppNotification {
   id: string;
   kind: AlertKind;
+  /** The watchlist card the alert is about ("" for collection lots and updates). */
   watchId: string;
+  /** The collection lot a price alert is about. */
+  lotId?: string;
   /** Scryfall id of the card to open (the new printing, for 'printing'). */
   cardId: string;
   cardName: string;

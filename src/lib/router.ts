@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 // Hash routes: #/, #/deck/<id>, #/collection[/<tab>], #/help, #/settings, #/life, #/crash-test. Add a page by adding a Route variant and
 // a pattern to ROUTES; App.tsx renders by `route.page`.
 
-export const COLLECTION_TABS = ['overview', 'inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch'] as const;
+export const COLLECTION_TABS = ['overview', 'stats', 'inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch'] as const;
 export type CollectionTab = (typeof COLLECTION_TABS)[number];
 
 export type Route =

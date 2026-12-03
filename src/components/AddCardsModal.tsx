@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Card } from '../types';
+import type { Card, Deck } from '../types';
 import { Modal } from './Modal';
 import { ItemForm, draftFor, type ItemDraft } from './ItemForm';
 import { useToast } from './Toast';
@@ -150,10 +150,22 @@ function PasteAdd({ onDone }: { onDone: () => void }) {
 
 // ---------- From a saved deck ----------
 
-function DeckAdd({ onDone }: { onDone: () => void }) {
+/** The deck page's "Add to collection": the From a deck tab for that one deck. */
+export function DeckToCollectionModal({ deck, onClose }: { deck: Deck; onClose: () => void }) {
+  return (
+    <Modal onClose={onClose} wide title={`Add “${deck.name}” to collection`}>
+      <DeckAdd fixedDeckId={deck.id} onDone={onClose} />
+    </Modal>
+  );
+}
+
+function DeckAdd({ onDone, fixedDeckId }: { onDone: () => void; fixedDeckId?: string }) {
   const decks = decksT.useAll();
   const pool = usePool();
-  const [deckId, setDeckId] = useState(decks[0]?.id ?? '');
+  const [chosenId, setDeckId] = useState(decks[0]?.id ?? '');
+  const deckId = fixedDeckId ?? chosenId;
+  // Cards unticked in the list (by deck entry), so new or changed entries start ticked.
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [onlyMissing, setOnlyMissing] = useState(true);
   const [skipBasics, setSkipBasics] = useState(true);
   const [commit, setCommit] = useState(true);
@@ -179,11 +191,14 @@ function DeckAdd({ onDone }: { onDone: () => void }) {
     seen.set(k, (seen.get(k) ?? 0) + qty);
     return { ...x, qty };
   }).filter((x) => x.qty > 0);
-  const total = finalPlan.reduce((n, x) => n + x.qty, 0);
+  const picked = finalPlan.filter((x) => !skipped.has(x.e.uid));
+  const total = picked.reduce((n, x) => n + x.qty, 0);
+  const value = picked.reduce((s, x) => s + (finishPrice(x.e.card, defaultFinish(x.e.card)) ?? 0) * x.qty, 0);
+  const toggle = (uid: string) => setSkipped((s) => { const n = new Set(s); if (n.has(uid)) n.delete(uid); else n.add(uid); return n; });
 
   const add = async () => {
     if (!deck) return;
-    const inputs = finalPlan.map(({ e, qty }) => ({
+    const inputs = picked.map(({ e, qty }) => ({
       ...applyDefaults(e.card, defaultFinish(e.card), qty, defaults),
       allocations: commit ? { [deck.id]: qty } : {},
     }));
@@ -195,20 +210,48 @@ function DeckAdd({ onDone }: { onDone: () => void }) {
   if (!decks.length) return <div className="empty">You don't have any decks yet.</div>;
   return (
     <div className="ie-body">
-      <label className="if-field"><span className="label">Deck</span>
-        <select className="input" value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-          {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-      </label>
+      {!fixedDeckId && (
+        <label className="if-field"><span className="label">Deck</span>
+          <select className="input" value={deckId} onChange={(e) => { setDeckId(e.target.value); setSkipped(new Set()); }}>
+            {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+      )}
       <div className="ie-actions ie-left">
         <label className="radio"><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> Only cards I'm missing</label>
         <label className="radio"><input type="checkbox" checked={skipBasics} onChange={(e) => setSkipBasics(e.target.checked)} /> Skip basic lands</label>
         <label className="radio"><input type="checkbox" checked={commit} onChange={(e) => setCommit(e.target.checked)} /> Commit these copies to the deck</label>
       </div>
-      <p className="muted small">Uses the printing chosen in the deck. Marks the cards as purchased/owned.</p>
+      <p className="muted small">Uses the printing chosen in the deck. Marks the cards as purchased/owned. Untick any you don't want to add.</p>
+      {finalPlan.length > 0 ? (
+        <>
+          <div className="deck-add-tools">
+            <span className="muted small">{picked.length} of {finalPlan.length} ticked</span>
+            <button type="button" className="link-btn small" disabled={!skipped.size} onClick={() => setSkipped(new Set())}>Tick all</button>
+            <button type="button" className="link-btn small" disabled={picked.length === 0} onClick={() => setSkipped(new Set(finalPlan.map((x) => x.e.uid)))}>Untick all</button>
+          </div>
+          <ul className="deck-add-list" aria-label="Cards to add">
+            {finalPlan.map(({ e, qty }) => (
+              <li key={e.uid}>
+                <label className={`deck-add-row ${skipped.has(e.uid) ? 'off' : ''}`}>
+                  <input type="checkbox" checked={!skipped.has(e.uid)} onChange={() => toggle(e.uid)} aria-label={`Add ${e.card.name}`} />
+                  <span className="deck-add-qty">{qty}×</span>
+                  <span className="truncate">{e.card.name}</span>
+                  {e.board === 'side' && <span className="print-badge">Sideboard</span>}
+                  {deck?.commanderUid === e.uid && <span className="print-badge">Commander</span>}
+                  <span className="muted tiny-label">{e.card.set.toUpperCase()} #{e.card.collector_number}</span>
+                  <span className="price">{formatUSD(finishPrice(e.card, defaultFinish(e.card)))}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div className="empty">{onlyMissing ? 'You already own every card in this deck. 🎉' : 'This deck has no cards to add.'}</div>
+      )}
       <DefaultsRow value={defaults} onChange={setDefaults} />
       <div className="ie-actions">
-        <span className="muted small">{total} card{total === 1 ? '' : 's'} will be added</span>
+        <span className="muted small">{total} card{total === 1 ? '' : 's'} will be added{total ? ` · market ${formatUSD(value)}` : ''}</span>
         <button className="btn btn-primary" disabled={!total} onClick={add}>Add to collection</button>
       </div>
     </div>

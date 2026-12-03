@@ -1000,10 +1000,104 @@ test('favorite a card from search, owned or not, and find it everywhere', async 
 test('every collection tab renders', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, '/#/collection');
-  for (const tab of ['inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch', '']) {
+  for (const tab of ['stats', 'inventory', 'favorites', 'decks', 'transactions', 'buy', 'binder', 'watch', '']) {
     await page.goto(`/#/collection${tab ? `/${tab}` : ''}`);
     await expect(page.locator('.coll-tabs .tab.active')).toBeVisible();
   }
+  expect(errors).toEqual([]);
+});
+
+test('collection: add a whole deck with the checklist, edit quantity inline, choose columns, a lot price alert, stats', async ({ page, isMobile }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await createDeck(page, 'Phase E');
+  if (isMobile) await page.locator('.mobile-tabs .tab', { hasText: 'Search' }).click();
+  const search = page.locator('.search-panel');
+  await search.locator('.search-input').fill('sol ring');
+  await search.locator('.search-input').press('Enter');
+  await search.locator('.result-card').first().getByRole('button', { name: /Add Sol Ring to main/i }).click();
+
+  // The deck header's + Collection: a checklist of the deck's cards, all ticked to start.
+  await page.getByRole('button', { name: '+ Collection' }).click();
+  const modal = page.locator('.modal', { hasText: 'Add “Phase E” to collection' });
+  const tick = modal.getByLabel('Add Sol Ring');
+  await expect(tick).toBeChecked();
+  await expect(modal).toContainText('1 card will be added');
+  await tick.uncheck();
+  await expect(modal).toContainText('0 cards will be added');
+  await expect(modal.getByRole('button', { name: 'Add to collection' })).toBeDisabled();
+  await modal.getByRole('button', { name: 'Tick all', exact: true }).click();
+  await modal.getByRole('button', { name: 'Add to collection' }).click();
+  await expect(modal).toHaveCount(0);
+
+  // Inline quantity: + / − and typing a number. (In-app navigation: a closing window steps history back.)
+  await page.locator('.nav-link', { hasText: 'Collection' }).click();
+  await page.locator('.coll-tabs .tab', { hasText: 'Inventory' }).click();
+  const qty = page.getByLabel('Quantity of Sol Ring');
+  await expect(qty).toHaveValue('1');
+  await expect(page.getByRole('button', { name: 'One fewer Sol Ring' })).toBeDisabled();
+  await page.getByRole('button', { name: 'One more Sol Ring' }).click();
+  await expect(qty).toHaveValue('2');
+  await qty.fill('5');
+  await qty.press('Enter');
+  await expect(qty).toHaveValue('5');
+  await page.getByRole('button', { name: 'One fewer Sol Ring' }).click();
+  await expect(qty).toHaveValue('4');
+  await expect(page.locator('.inv-summary')).toContainText('4 cards');
+  await expect(page.locator('.modal')).toHaveCount(0); // editing the quantity doesn't open the lot
+
+  // Columns: add Acquired and Rarity, drop 7d; kept after a reload; Reset puts the defaults back.
+  const head = (name: string) => page.locator(`.inv-table td[data-label="${name}"]`);
+  await page.getByRole('button', { name: /Columns/ }).click();
+  const menu = page.getByRole('group', { name: 'Inventory columns' });
+  await menu.getByLabel('Acquired').check();
+  await menu.getByLabel('Rarity').check();
+  await menu.getByLabel('7d').uncheck();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(head('Rarity')).toHaveText(/Uncommon/);
+  await expect(head('7d')).toHaveCount(0);
+  await page.reload();
+  await expect(head('Acquired')).toHaveCount(1);
+  await expect(head('7d')).toHaveCount(0);
+  await page.getByRole('button', { name: /Columns/ }).click();
+  await menu.getByRole('button', { name: 'Reset columns' }).click();
+  await expect(head('7d')).toHaveCount(1);
+  await expect(head('Rarity')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // A price alert on the lot ($1.92 now): rises to $1.50 is already crossed, so the next price refresh alerts.
+  await page.locator('.inv-table .inv-name', { hasText: 'Sol Ring' }).click();
+  const lot = page.locator('.modal', { hasText: 'Deck allocation' });
+  await lot.getByLabel('Alert if the price rises to').fill('1.5');
+  await lot.getByRole('button', { name: 'Save changes' }).click();
+  await lot.getByRole('button', { name: 'Close' }).first().click();
+  await expect(lot).toHaveCount(0);
+  await expect(page.locator('.inv-table .alert-badge')).toHaveCount(1);
+  await page.getByRole('button', { name: '↻ Refresh prices' }).click();
+  await expect(page.getByText('1 new price alert')).toBeVisible();
+  const bell = page.locator('.bell-btn');
+  await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+  await bell.click();
+  await expect(page.locator('.inbox-item').first()).toContainText('Sol Ring');
+  await expect(page.locator('.inbox-item').first()).toContainText('$1.92 · target $1.50');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.inbox')).toHaveCount(0);
+
+  // Stats: price bands, rarity, colour, type, mana value and sets; a row opens the inventory filtered.
+  await page.locator('.coll-tabs .tab', { hasText: 'Stats' }).click();
+  const bands = page.getByRole('list', { name: 'Price bands' });
+  await expect(bands.getByRole('listitem').filter({ hasText: '$1 – $5' })).toContainText('4');
+  await expect(page.getByRole('list', { name: 'Rarity' })).toContainText('Uncommon');
+  await expect(page.getByRole('list', { name: 'Sets' })).toContainText('C21');
+  await page.getByRole('radio', { name: 'Value' }).click();
+  await expect(bands.getByRole('listitem').filter({ hasText: '$1 – $5' })).toContainText('$7.68');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'stats page wider than the screen').toBeLessThanOrEqual(1);
+  await bands.getByRole('listitem').filter({ hasText: '$1 – $5' }).click();
+  await expect(page).toHaveURL(/#\/collection\/inventory/);
+  await expect(page.getByLabel('Search collection')).toHaveValue('usd>=1 usd<5');
+  await expect(page.locator('.inv-table .inv-name', { hasText: 'Sol Ring' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1012,7 +1106,7 @@ test('no sideways scrolling on the main screens', async ({ page }) => {
   await createDeck(page, 'Width Check');
   const deckPath = new URL(page.url()).hash ? `/${new URL(page.url()).hash}` : '/';
   // The deck page too: its header buttons once ran off the side of phone screens.
-  for (const path of ['/', deckPath, '/#/collection', '/#/collection/inventory', '/#/collection/transactions']) {
+  for (const path of ['/', deckPath, '/#/collection', '/#/collection/stats', '/#/collection/inventory', '/#/collection/transactions']) {
     await page.goto(path);
     await expect(page.locator('.topbar')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -1305,7 +1399,7 @@ test('life tracker: panel backgrounds, including an uploaded picture that surviv
 test('watchlist alerts: targets, a real check, simulated crossings, the bell and the inbox', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, '/#/collection/watch');
-  await expect(page.getByRole('group', { name: 'Watchlist alerts' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Price alerts' })).toBeVisible();
 
   // Watch Sol Ring ($1.92) with a buy-at of $2.00 and a rise-to of $5.00.
   await page.getByLabel('Find a card to watch').fill('sol ring');

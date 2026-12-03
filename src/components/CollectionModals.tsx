@@ -69,6 +69,10 @@ export function ItemModal({ itemId, onClose }: { itemId: string; onClose: () => 
 
   const save = () => {
     updateItem(item.id, (d) => {
+      // A changed alert price (or printing / finish) starts fresh, so the next check can alert on it.
+      const moved = d.card.id !== draft.card.id || d.finish !== draft.finish;
+      if (d.crossed && (moved || d.alertBelow !== draft.alertBelow)) delete d.crossed.below;
+      if (d.crossed && (moved || d.alertAbove !== draft.alertAbove)) delete d.crossed.above;
       Object.assign(d, { ...draft });
       clampAllocations(d);
     });
@@ -132,7 +136,8 @@ export function ItemModal({ itemId, onClose }: { itemId: string; onClose: () => 
 function toDraft(i: CollectionItem): ItemDraft {
   return {
     card: i.card, finish: i.finish, qty: i.qty, condition: i.condition, purchasePrice: i.purchasePrice, acquiredAt: i.acquiredAt,
-    source: i.source, intent: i.intent, targetPrice: i.targetPrice, tags: i.tags, notes: i.notes, favorite: i.favorite,
+    source: i.source, intent: i.intent, targetPrice: i.targetPrice, alertBelow: i.alertBelow, alertAbove: i.alertAbove,
+    tags: i.tags, notes: i.notes, favorite: i.favorite,
   };
 }
 

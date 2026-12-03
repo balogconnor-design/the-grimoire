@@ -215,7 +215,7 @@ function Notifications() {
   const [busy, setBusy] = useState(false);
   const check = async () => {
     setBusy(true);
-    setMsg('Checking your watchlist…');
+    setMsg('Checking your watchlist and collection alerts…');
     try {
       const n = await runAlertCheck({ force: true });
       setMsg(n ? `${n} new notification${n === 1 ? '' : 's'}. Open 🔔 to see them.` : 'Checked. Nothing new.');
