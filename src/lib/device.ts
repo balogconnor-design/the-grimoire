@@ -13,6 +13,9 @@ export const isNativeApp = () => Capacitor.isNativePlatform();
 export const PORTABLE_PORT = '47823';
 export const isPortable = () => typeof window !== 'undefined' && window.location.port === PORTABLE_PORT;
 
+/** The Android app and the portable Windows app check GitHub for new versions and install them; the website updates itself. */
+export const updatesInApp = () => isNativeApp() || isPortable();
+
 /** iPhone, iPod or iPad. iPadOS reports itself as a Mac, so a Mac with a touch screen counts too. */
 export function isIOSDevice(userAgent: string, platform: string, maxTouchPoints: number): boolean {
   return /iPad|iPhone|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);

@@ -29,8 +29,14 @@ Help and feedback
   https://github.com/balogconnor-design/the-grimoire/issues
 
 Updating to a new version
-  Replace "The Grimoire.exe" and the "app" folder with the new ones.
-  Leave the "data" folder where it is; your saved data carries over.
+  Once a day the app checks for a new version and tells you in the bell
+  menu. Click the notice (or Settings > Updates > Check now), then "Download
+  and install": the new version replaces "The Grimoire.exe" and the "app"
+  folder, and the "data" folder stays where it is. The folder must be
+  writable (not a locked or read-only drive) for this to work.
+  By hand: get the-grimoire-portable.zip from
+  https://github.com/balogconnor-design/the-grimoire/releases/latest
+  and replace "The Grimoire.exe" and the "app" folder. Keep "data".
 
 Folder contents
   The Grimoire.exe     the launcher (the one button)

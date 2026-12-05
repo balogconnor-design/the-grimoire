@@ -2,7 +2,7 @@
 
 A browser-based deck builder and collection tracker for Magic: The Gathering, focused on Commander. Card data and images come from the [Scryfall API](https://scryfall.com/docs/api).
 
-**Use it at [the-grimoire.app](https://the-grimoire.app)**: it works in any modern browser, installs like an app on phones and computers, and works offline. (The portable Windows build described below is retired and no longer maintained.) Bugs and ideas: [open an issue](https://github.com/balogconnor-design/the-grimoire/issues/new/choose).
+**Use it at [the-grimoire.app](https://the-grimoire.app)**: it works in any modern browser, installs like an app on phones and computers, and works offline. There is also a portable Windows app that updates itself: unzip `the-grimoire-portable.zip` from the [latest release](https://github.com/balogconnor-design/the-grimoire/releases/latest) and run `The Grimoire.exe`. Bugs and ideas: [open an issue](https://github.com/balogconnor-design/the-grimoire/issues/new/choose).
 
 Everything is stored locally in your browser (IndexedDB). There's no account, no server and no sync. Use **Collection → Export & backup** to keep a copy of your data or move it to another device.
 
@@ -122,20 +122,33 @@ calls Scryfall directly and saves everything in that browser, as in the other ve
   `powershell -ExecutionPolicy Bypass -File scripts/make-icons.ps1`. Re-run it after changing the logo. The logo is 192×192, so the
   512px icons are enlarged; a 512px-or-larger logo would make them sharp.
 
-## Portable (flash drive) build: retired
+## Portable (flash drive) build
 
-Retired on 2026-11-20: the website is the only release, and the portable build gets no further changes. Its files stay in the repo until they are removed. For reference, it worked like this: Double-click `Build Portable.bat` (needs `npm install` once). It type-checks,
+Double-click `Build Portable.bat` (needs `npm install` once). It type-checks,
 runs the tests, builds the app and produces:
 
 - `Portable Build\The Grimoire\`: copy this folder to a drive and run `The Grimoire.exe`.
-- `Portable Build\The-Grimoire-<version>-portable.zip`: the same folder zipped for sharing (never includes a `data\` folder).
+- `Portable Build\the-grimoire-<version>-portable.zip`: the same folder zipped for sharing (never includes a `data\` folder).
 
 The launcher (`portable/Launcher.cs`, compiled with the csc.exe built into Windows) serves the app on `http://localhost:47823` and
 opens it in an Edge/Chrome app window. That window's browser profile lives in the folder's `data\`, so saved data travels with the
 drive. The port must never change, because the browser ties saved data to it. The portable app and the dev server (port 5173)
 keep separate data; use **Backup** to move data between them. The `.exe` icon is made from `src/assets/grimoire-logo.png`, and its
-version comes from `package.json`. Re-run the build after code changes; the `data\` folder is left alone. To update a copy on a
-drive, replace the `.exe` and `app\` and keep `data\`.
+version comes from `package.json`. Re-run the build after code changes; the `data\` folder is left alone.
+
+**Releases and self-update.** On a version tag, the `portable` job in `.github/workflows/android.yml` runs
+`build-portable.ps1 -SkipChecks` on a Windows runner. It attaches `the-grimoire-<version>-portable.zip` to the release the APK job
+created, plus the same file as `the-grimoire-portable.zip`. The portable app checks GitHub once a day, as the Android app does
+(`updatesInApp()` in `src/lib/device.ts`, `src/lib/updates.ts`). **Download and install** (`src/lib/portableUpdate.ts`) sends
+`POST /__portable/update` to the launcher, which then:
+
+1. downloads the zip and checks that it contains the app;
+2. renames the running `.exe` and `app\` aside (Windows allows renaming a running `.exe`) and moves the new ones in;
+3. answers the app, which reloads into the new version.
+
+The new launcher runs from the next start, which also deletes the leftover `.old` files; `data\` is never touched. The request must
+carry an `X-Grimoire-Update: 1` header and come from the app's own origin, so other websites can't trigger it. Copies built before
+0.9.6.0 can't update themselves: replace the `.exe` and `app\` by hand once.
 
 ## Features
 
