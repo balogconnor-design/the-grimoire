@@ -1,7 +1,7 @@
-// Android app only: look for a newer release on GitHub and put an "Update available" notice in the
-// inbox. The website never needs this: its service worker picks up each deploy by itself.
+// Android app and portable Windows app: look for a newer release on GitHub and put an "Update available"
+// notice in the inbox. The website never needs this: its service worker picks up each deploy by itself.
 
-import { isNativeApp } from './device';
+import { updatesInApp } from './device';
 import { getSettings, notificationsT, setSettings } from './store';
 import type { AppNotification } from '../types';
 
@@ -52,9 +52,9 @@ export function newestUpdate(list: Pick<AppNotification, 'kind' | 'version'>[], 
   return best;
 }
 
-/** On launch in the Android app (quietly: no network, no notice). */
+/** On launch in the Android or portable app (quietly: no network, no notice). */
 export function startUpdateChecks() {
-  if (!isNativeApp()) return;
+  if (!updatesInApp()) return;
   void checkForUpdate().catch(() => undefined);
   // Phones keep the app in the background for days: check again on coming back (still at most once a day).
   document.addEventListener('visibilitychange', () => {

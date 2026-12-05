@@ -1,15 +1,18 @@
 # Builds the portable release of The Grimoire:
 #   .\Portable Build\The Grimoire\                      the folder to copy to a flash drive
-#   .\Portable Build\The-Grimoire-<version>-portable.zip  the same folder, zipped for distribution
+#   .\Portable Build\the-grimoire-<version>-portable.zip  the same folder, zipped for distribution
 # Run "The Grimoire.exe" inside the folder to start the app.
 # Run with:  powershell -ExecutionPolicy Bypass -File build-portable.ps1
 # (or double-click "Build Portable.bat")
+# The release workflow runs it with -SkipChecks (CI has already type-checked and tested) and attaches the
+# zip to the GitHub release; the launcher downloads it from there to update itself (portable/Launcher.cs).
+param([switch]$SkipChecks)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 $appName = 'The Grimoire'
-$node = 'C:\Program Files\nodejs\node.exe'
-if (-not (Test-Path $node)) { $node = (Get-Command node -ErrorAction Stop).Source }
+$node = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $node) { $node = 'C:\Program Files\nodejs\node.exe' }
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
 if (-not (Test-Path .\node_modules\vite\bin\vite.js)) { throw 'Dependencies are missing. Run "npm install" first.' }
@@ -23,10 +26,12 @@ New-Item -ItemType Directory -Force $out, $objDir | Out-Null
 Write-Host "Building $appName $version (portable)"
 
 Write-Host '1/5 Type-checking, testing and building the app...'
-& $node .\node_modules\typescript\bin\tsc --noEmit
-if ($LASTEXITCODE) { throw 'Type check failed.' }
-& $node .\node_modules\vitest\vitest.mjs run
-if ($LASTEXITCODE) { throw 'Tests failed.' }
+if (-not $SkipChecks) {
+  & $node .\node_modules\typescript\bin\tsc --noEmit
+  if ($LASTEXITCODE) { throw 'Type check failed.' }
+  & $node .\node_modules\vitest\vitest.mjs run
+  if ($LASTEXITCODE) { throw 'Tests failed.' }
+}
 & $node .\node_modules\vite\bin\vite.js build --emptyOutDir
 if ($LASTEXITCODE) { throw 'Vite build failed.' }
 
@@ -62,7 +67,10 @@ try {
 Write-Host '3/5 Compiling the launcher...'
 # Version and copyright shown in the .exe's Properties > Details come from package.json and LICENSE.
 $copyright = (Select-String -Path .\LICENSE -Pattern '^Copyright' | Select-Object -First 1).Line
-$asmVersion = ($version -replace '[^0-9.].*$', '') + '.0'
+# .NET versions have at most four parts: pad "0.9" to "0.9.0.0", keep "0.9.5.0" as it is.
+$asmParts = @(($version -replace '[^0-9.].*$', '').Split('.') | Where-Object { $_ -ne '' } | Select-Object -First 4)
+while ($asmParts.Count -lt 4) { $asmParts += '0' }
+$asmVersion = $asmParts -join '.'
 $asmInfo = Join-Path $objDir 'AssemblyInfo.cs'
 @"
 using System.Reflection;
@@ -76,7 +84,8 @@ using System.Reflection;
 "@ | Set-Content -Encoding UTF8 $asmInfo
 $exe = Join-Path $out "$appName.exe"
 & $csc /nologo /target:winexe /optimize+ "/out:$exe" "/win32icon:$ico" `
-  /r:System.Windows.Forms.dll /r:System.Management.dll .\portable\Launcher.cs $asmInfo
+  /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+  .\portable\Launcher.cs $asmInfo
 if ($LASTEXITCODE) { throw 'Launcher compile failed. (Is "The Grimoire" still running from the build folder?)' }
 
 Write-Host '4/5 Copying the app...'
@@ -96,7 +105,9 @@ $stageApp = Join-Path $stage $appName
 New-Item -ItemType Directory -Force $stageApp | Out-Null
 Copy-Item $exe, "$out\README.txt", "$out\LICENSE.txt" $stageApp
 Copy-Item -Recurse "$out\app" "$stageApp\app"
-$zip = Join-Path $buildDir ("The-Grimoire-$version-portable.zip")
+# The launcher's updater looks for exactly this name on the v<version> release.
+Get-ChildItem $buildDir -Filter '*-portable.zip' | Remove-Item -Force
+$zip = Join-Path $buildDir ("the-grimoire-$version-portable.zip")
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 # Entries are added one by one with "/" separators: under Windows PowerShell 5.1, CreateFromDirectory

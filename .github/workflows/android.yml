@@ -1,4 +1,4 @@
-# The Android app (Capacitor).
+# The Android app (Capacitor), and on version tags the portable Windows app too (job "portable" below).
 # - Pull requests that touch the Android project: build an unsigned debug APK, to prove the build works.
 # - A version tag (v0.8.2.0): build the signed release APK and publish it as a GitHub Release.
 #   The tag must match package.json's version, the one version number for the web app and the APK.
@@ -93,4 +93,36 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" out/*.apk \
             --title "The Grimoire ${{ steps.version.outputs.version }}" \
             --generate-notes \
-            --notes "Android: download the .apk below and open it to install or update (your data stays). Both .apk files are the same app; https://the-grimoire.app/download always gets the newest. The website, https://the-grimoire.app, updates by itself."
+            --notes "Android: download the .apk below and open it to install or update (your data stays). Both .apk files are the same app. Windows: unzip the-grimoire-portable.zip anywhere and run The Grimoire.exe; it updates itself from then on. https://the-grimoire.app/download always gets the newest APK. The website, https://the-grimoire.app, updates by itself."
+
+  # The portable Windows app, on version tags only: built on Windows (the launcher compiles with the csc.exe
+  # in .NET Framework) and attached to the release the job above created. The launcher updates itself from
+  # the-grimoire-<version>-portable.zip; the-grimoire-portable.zip is the same file under a fixed name.
+  portable:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the portable app
+        shell: powershell
+        run: .\build-portable.ps1 -SkipChecks
+
+      - name: Attach it to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $zip = "Portable Build/the-grimoire-$version-portable.zip"
+          Copy-Item $zip "Portable Build/the-grimoire-portable.zip"
+          gh release upload $env:GITHUB_REF_NAME $zip "Portable Build/the-grimoire-portable.zip" --clobber

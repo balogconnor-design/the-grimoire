@@ -38,6 +38,16 @@ export function HelpPage() {
         </ul>
       </Section>
 
+      {portable && (
+        <Section title="Updates">
+          <p>
+            Once a day the app asks GitHub whether a newer version is out and tells you in 🔔. Click the notice (or{' '}
+            <b>Settings → Updates → Check now</b>) to download and install it. The new version replaces the app next to{' '}
+            <b>The Grimoire.exe</b>; the <b>data</b> folder stays as it is.
+          </p>
+        </Section>
+      )}
+
       {!portable && (
         <Section title="Install it like an app">
           <ul>

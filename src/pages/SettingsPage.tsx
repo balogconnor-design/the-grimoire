@@ -4,7 +4,7 @@ import { ScryfallTagsModal } from '../components/ScryfallTagSettings';
 import { FORMATS } from '../lib/formats';
 import { AlertToggles } from '../components/Inbox';
 import { CHECK_EVERY, KEEP_NOTIFICATIONS_DAYS, runAlertCheck, simulateCrossing } from '../lib/alerts';
-import { isNativeApp } from '../lib/device';
+import { isNativeApp, isPortable, updatesInApp } from '../lib/device';
 import { notificationPermission, requestNotificationPermission, type Permission } from '../lib/systemNotify';
 import { checkForUpdate, newestUpdate, RELEASES_PAGE } from '../lib/updates';
 import { notificationsT, setSettings, useSettings, type Settings } from '../lib/store';
@@ -257,7 +257,7 @@ function Notifications() {
 function Updates() {
   const settings = useSettings();
   const [msg, setMsg] = useState('');
-  const native = isNativeApp();
+  const native = updatesInApp();
   const newer = newestUpdate(notificationsT.useAll());
   const check = async () => {
     setMsg('Checking…');
@@ -272,7 +272,7 @@ function Updates() {
     return (
       <p className="muted small">
         You're on the website, version {__APP_VERSION__}. It updates itself: when a new version is out, a bar offers <b>Reload</b>.
-        The Android app is on the <a href={RELEASES_PAGE} target="_blank" rel="noopener">releases page</a>.
+        The Android app and the portable Windows app are on the <a href={RELEASES_PAGE} target="_blank" rel="noopener">releases page</a>.
       </p>
     );
   }
@@ -283,7 +283,7 @@ function Updates() {
         <span><b>Check for new versions</b><span className="muted small settings-help">Once a day, the app asks GitHub for the latest release and tells you in 🔔 when there's a newer one.</span></span>
       </label>
       <div className="settings-row">
-        <span><b>Version {__APP_VERSION__}</b><span className="muted small settings-help">Updates install over this app from here or from 🔔. Your data stays.</span></span>
+        <span><b>Version {__APP_VERSION__}</b><span className="muted small settings-help">Updates install over this app from here or from 🔔. Your data stays{isPortable() ? ' in the data folder' : ''}.</span></span>
         <button className="btn btn-sm" onClick={() => void check()}>Check now</button>
       </div>
       {msg && <p className="small" role="status">{msg}</p>}
