@@ -33,6 +33,7 @@ import { Modal } from '../components/Modal';
 import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
 import { DeckToCollectionModal } from '../components/AddCardsModal';
+import { DeckNotesModal } from '../components/DeckNotes';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -45,6 +46,7 @@ export function DeckPage({ id }: { id: string }) {
   const [ie, setIe] = useState<'import' | 'export' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [history, setHistory] = useState(false);
+  const [notes, setNotes] = useState(false);
   const [toCollection, setToCollection] = useState(false);
   // Compare window: open with an optional starting B side ('snap:<id>' / 'deck:<id>').
   const [compare, setCompare] = useState<{ initial?: string } | null>(null);
@@ -190,6 +192,7 @@ export function DeckPage({ id }: { id: string }) {
           <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Deck is legal' : 'Deck has issues — see Metrics'} />
         </div>
         <div className="header-actions">
+          <button className={`btn btn-sm notes-btn ${deck.notes ? 'has-notes' : ''}`} onClick={() => setNotes(true)} title={deck.notes ? 'Your notes for this deck' : 'Write notes for this deck'}>Notes</button>
           <button className="btn btn-sm" onClick={() => setHistory(true)} title="Changelog and snapshots">History</button>
           <button className="btn btn-sm" onClick={() => setCompare({})} title="Compare with a snapshot or another deck">Compare</button>
           <button className="btn btn-sm" onClick={() => setIe('import')}>Import</button>
@@ -245,6 +248,7 @@ export function DeckPage({ id }: { id: string }) {
         </div>
       </div>
 
+      {notes && <DeckNotesModal deck={deck} onClose={() => setNotes(false)} />}
       {history && <DeckHistoryModal deck={deck} onClose={() => setHistory(false)} onCompare={(snapId) => { setHistory(false); setCompare({ initial: `snap:${snapId}` }); }} />}
       {compare && <CompareModal deck={deck} initial={compare.initial} onClose={() => setCompare(null)} />}
       {toCollection && <DeckToCollectionModal deck={deck} onClose={() => setToCollection(false)} />}

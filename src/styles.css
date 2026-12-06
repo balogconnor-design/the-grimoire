@@ -1801,3 +1801,8 @@ button.sb-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .deck-add-qty { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .deck-add-row .price { margin-left: auto; font-variant-numeric: tabular-nums; }
 @media (hover: none) { .deck-add-row { padding: 8px 6px; } }
+
+/* Deck notes (header Notes button): a dot shows the deck has some. */
+.notes-btn.has-notes::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.deck-notes-text { display: block; width: 100%; min-height: 320px; resize: vertical; font: inherit; line-height: 1.5; padding: 10px 12px; }
+.deck-notes-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
