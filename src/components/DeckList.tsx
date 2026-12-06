@@ -41,8 +41,9 @@ interface Props {
   focus?: { on: boolean; toggle: () => void };
 }
 
-/** Wide deck lists: List view groups flow into columns at least this wide (up to 3). */
+/** Wide deck lists: List view groups flow into columns at least this wide (up to MAX_COLUMNS). */
 const COLUMN_MIN = 430;
+const MAX_COLUMNS = 5;
 /** The second board shows beside Main once the deck list is at least this wide. */
 const SPLIT_MIN = 1000;
 const SPLIT_KEY = 'grimoire.deckSplit';
@@ -117,7 +118,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
   const [columnsOn, setColumnsOn] = useState(settings.deckColumns !== false);
   useEffect(() => { setColumnsOn(settings.deckColumns !== false); }, [settings.deckColumns]);
   const listWidth = split ? (width - 14) * (2 / 3) : width;
-  const possibleCols = Math.max(1, Math.min(3, Math.floor(listWidth / COLUMN_MIN)));
+  const possibleCols = Math.max(1, Math.min(MAX_COLUMNS, Math.floor(listWidth / COLUMN_MIN)));
   const [mainDrop, setMainDrop] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [dragTab, setDragTab] = useState<Board | null>(null);

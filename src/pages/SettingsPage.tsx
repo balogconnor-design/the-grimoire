@@ -130,7 +130,7 @@ function Decks() {
       </label>
       <Toggle checked={settings.deckColumns !== false} onChange={(on) => setSettings({ deckColumns: on })}
         label="Columns in wide deck lists"
-        help="In List view, a wide deck list lays its groups out in 2 or 3 columns. The ▥ button on the deck page switches it for that visit." />
+        help="In List view, a wide deck list lays its groups out in 2 to 5 columns (more on wider screens). The ▥ button on the deck page switches it for that visit." />
     </>
   );
 }
