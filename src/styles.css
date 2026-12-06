@@ -339,6 +339,29 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
   .deck-workspace.metrics-hidden.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(360px, 1fr) 44px; }
   .deck-workspace.metrics-hidden.search-hidden.has-view { grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.1fr) 44px; }
 }
+/* View panel in the right column (its ⇥ button; wide screens): it shares the column with Metrics the way it
+   shares the left one with Card Search. Collapsed Metrics leaves it most of the height; hidden Metrics, all of it. */
+@media (min-width: 1401px) {
+  .view-right .col-details { display: flex; flex-direction: column; gap: 14px; height: var(--col-h); min-height: 0; }
+  .view-right .col-details > .panel { height: auto; min-height: 0; overflow-y: auto; flex: 1 1 0; }
+  .has-view-right .col-details > .details-panel { flex: 1 1 52%; }
+  .has-view-right .col-details > .view-panel { flex: 1 1 48%; }
+  .view-right .col-details > .details-panel.collapsed, .view-right .col-details > .view-panel.collapsed { flex: none; }
+  .has-view-right.view-collapsed .col-details > .details-panel:not(.collapsed) { flex: 1 1 0; }
+  .view-right .col-details > .view-rail { flex-direction: row; padding: 6px 10px; }
+  .view-right .col-details > .view-rail .view-rail-label { writing-mode: horizontal-tb; transform: none; }
+  .view-right .col-details > .view-drop-zone { writing-mode: horizontal-tb; transform: none; min-height: 72px; padding: 10px; }
+  /* Metrics hidden but the view panel showing: the column keeps its width and the Metrics rail lies flat on top. */
+  .has-view-right .col-details > .search-rail.metrics-rail { height: auto; flex: none; flex-direction: row; justify-content: center; padding: 6px 10px; }
+  .has-view-right .col-details > .metrics-rail .search-rail-label { writing-mode: horizontal-tb; transform: none; }
+  .deck-workspace.has-view-right:not(.search-hidden) { grid-template-columns: minmax(360px, 1.05fr) minmax(360px, 1fr) minmax(340px, 0.95fr); }
+  .deck-workspace.has-view-right.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(360px, 1.1fr) minmax(340px, 1fr); }
+  /* Metrics hidden and the view panel hidden too: both rails stand up in the slim column. */
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .search-rail.metrics-rail { height: auto; flex: 1 1 auto; }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-rail { flex-direction: column; padding: 12px 0; }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-rail .view-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-drop-zone { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 180px; padding: 10px 0; }
+}
 /* Narrower screens put Metrics under the deck list, so its rail lies flat there. */
 @media (max-width: 1400px) {
   .col-details > .search-rail.metrics-rail { width: 100%; flex-direction: row; justify-content: center; padding: 8px; }
@@ -652,6 +675,31 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .deck-table th:hover .col-resizer::after, .col-resizer:active::after { background: var(--accent); width: 2px; }
 .deck-table th:last-child .col-resizer { right: 0; }
 .col-deck .deck-groups { overflow-x: auto; }
+/* Wide deck lists: List view groups flow into columns (each group stays whole); a second board can sit beside Main. */
+.deck-groups.cols { column-gap: 22px; column-rule: 1px solid var(--border); }
+.deck-groups.cols-2 { column-count: 2; }
+.deck-groups.cols-3 { column-count: 3; }
+.deck-groups.cols-4 { column-count: 4; }
+.deck-groups.cols > .deck-group { break-inside: avoid; }
+.deck-groups.cols { overflow-x: visible; }
+.deck-board-area.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.deck-groups.drop-on, .split-board.drop-on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+.deck-groups.drop-on { border-radius: var(--radius-sm); }
+/* The second board is its own tinted card, so it never reads as part of the main deck. */
+.split-board { min-height: 160px; padding: 10px 12px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.split-board.split-maybe { border-style: dashed; border-color: var(--accent); }
+.split-board-head { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 6px; font-weight: 650; }
+.split-board-head .split-board-title { flex: 1; display: flex; flex-direction: column; gap: 1px; text-transform: uppercase; letter-spacing: 0.05em; font-size: var(--fs-small); }
+.split-maybe .split-board-title { color: var(--accent); }
+.split-side .split-board-title { color: var(--accent); }
+.split-board-note { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: var(--fs-tiny); color: var(--muted); }
+.split-board .empty { padding: 18px 4px; }
+.icon-btn.sm.deck-layout-btn { display: inline-grid; place-items: center; line-height: 1; width: 30px; height: 28px; color: var(--text-2); border: 1px solid var(--border); }
+.icon-btn.sm.deck-layout-btn:hover { color: var(--text); border-color: var(--accent); }
+.icon-btn.sm.deck-layout-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.board-tabs .deck-layout-btn { margin-left: 6px; }
+/* Phones use the Search / Deck / Metrics tabs, so there's nothing to focus away. */
+@media (max-width: 900px) { .deck-focus-btn { display: none !important; } }
 .deck-table-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
 .deck-table-name .truncate, .deck-table-type .truncate { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .deck-table-type { color: var(--text-2); font-size: var(--fs-small); }
@@ -1753,3 +1801,8 @@ button.sb-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .deck-add-qty { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .deck-add-row .price { margin-left: auto; font-variant-numeric: tabular-nums; }
 @media (hover: none) { .deck-add-row { padding: 8px 6px; } }
+
+/* Deck notes (header Notes button): a dot shows the deck has some. */
+.notes-btn.has-notes::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.deck-notes-text { display: block; width: 100%; min-height: 320px; resize: vertical; font: inherit; line-height: 1.5; padding: 10px 12px; }
+.deck-notes-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }

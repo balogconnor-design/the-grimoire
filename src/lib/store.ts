@@ -315,6 +315,8 @@ export interface Settings {
   theme?: ThemeChoice;
   /** Format picked first when creating or importing a deck. */
   defaultFormat?: string;
+  /** Deck list (List view): flow groups into columns when it's wide enough (on unless false). The deck page's button overrides it for the visit. */
+  deckColumns?: boolean;
   /** Life tracker: starting life and number of players for a new game. */
   lifeStartingLife?: number;
   lifePlayers?: number;

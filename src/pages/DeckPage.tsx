@@ -1,6 +1,19 @@
 import { ViewPanel } from '../components/ViewPanel';
 import { hostViewPanel, useViewPanel } from '../lib/viewPanel';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+
+/** Whether a CSS media query matches, kept up to date as the window resizes. */
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia?.(query);
+      m?.addEventListener('change', onChange);
+      return () => m?.removeEventListener('change', onChange);
+    },
+    () => !!window.matchMedia?.(query).matches,
+    () => false,
+  );
+}
 import { useWheelHandoff } from '../lib/wheelHandoff';
 import type { Board, DeckFilter } from '../types';
 import { useDeck, updateDeck, deleteDeck } from '../lib/store';
@@ -20,6 +33,7 @@ import { Modal } from '../components/Modal';
 import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
 import { DeckToCollectionModal } from '../components/AddCardsModal';
+import { DeckNotesModal } from '../components/DeckNotes';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -32,6 +46,7 @@ export function DeckPage({ id }: { id: string }) {
   const [ie, setIe] = useState<'import' | 'export' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [history, setHistory] = useState(false);
+  const [notes, setNotes] = useState(false);
   const [toCollection, setToCollection] = useState(false);
   // Compare window: open with an optional starting B side ('snap:<id>' / 'deck:<id>').
   const [compare, setCompare] = useState<{ initial?: string } | null>(null);
@@ -60,6 +75,21 @@ export function DeckPage({ id }: { id: string }) {
     setMetricsModeState(m);
     try { localStorage.setItem('grimoire.metricsMode', m); } catch { /* session only */ }
   };
+  // Deck focus: Card Search and Metrics both hidden to their rails. Leaving it puts back what was open before.
+  const focusOn = searchMode === 'hidden' && metricsMode === 'hidden';
+  const beforeFocus = useRef<{ search: SearchMode; metrics: MetricsMode } | null>(null);
+  const toggleFocus = () => {
+    if (focusOn) {
+      const was = beforeFocus.current;
+      beforeFocus.current = null;
+      setSearchMode(was && was.search !== 'hidden' ? was.search : 'expanded');
+      setMetricsMode(was && was.metrics !== 'hidden' ? was.metrics : 'expanded');
+    } else {
+      beforeFocus.current = { search: searchMode, metrics: metricsMode };
+      setSearchMode('hidden');
+      setMetricsMode('hidden');
+    }
+  };
   // Click on the empty commander banner: show Card Search (expanded, or the Search tab on phones) and run "Find a commander".
   const [findCommander, setFindCommander] = useState(false);
   const requestFindCommander = () => {
@@ -68,8 +98,23 @@ export function DeckPage({ id }: { id: string }) {
     setFindCommander(true);
   };
   const view = useViewPanel();
-  // The view panel takes room in the column only while it has cards and isn't hidden.
-  const hasView = view.items.length > 0 && view.mode !== 'hidden';
+  // Which column the view panel sits in: under Card Search (left) or under Metrics (right). Only the
+  // panel's own ⇥ / ⇤ button moves it. Wide screens only; narrower ones keep it on the left.
+  const wide = useMediaQuery('(min-width: 1401px)');
+  const [viewSide, setViewSideState] = useState<'left' | 'right'>(() => {
+    try { return localStorage.getItem('grimoire.viewSide') === 'right' ? 'right' : 'left'; } catch { return 'left'; }
+  });
+  const switchViewSide = () => {
+    const next = viewSide === 'left' ? 'right' : 'left';
+    setViewSideState(next);
+    try { localStorage.setItem('grimoire.viewSide', next); } catch { /* session only */ }
+  };
+  const viewRight = wide && viewSide === 'right';
+  const viewShown = view.items.length > 0 && view.mode !== 'hidden';
+  // The view panel takes room in its column only while it has cards and isn't hidden.
+  const hasView = viewShown && !viewRight;
+  const hasViewRight = viewShown && viewRight;
+  const viewPanel = deck && <ViewPanel deck={deck} board={board} side={viewRight ? 'right' : 'left'} onSwitchSide={wide ? switchViewSide : undefined} />;
   useEffect(() => hostViewPanel(), []);
   // Firefox: wheel over Card Search moves the page once Card Search can't scroll further (mid-size screens).
   const searchColRef = useRef<HTMLDivElement>(null);
@@ -147,6 +192,7 @@ export function DeckPage({ id }: { id: string }) {
           <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Deck is legal' : 'Deck has issues — see Metrics'} />
         </div>
         <div className="header-actions">
+          <button className={`btn btn-sm notes-btn ${deck.notes ? 'has-notes' : ''}`} onClick={() => setNotes(true)} title={deck.notes ? 'Your notes for this deck' : 'Write notes for this deck'}>Notes</button>
           <button className="btn btn-sm" onClick={() => setHistory(true)} title="Changelog and snapshots">History</button>
           <button className="btn btn-sm" onClick={() => setCompare({})} title="Compare with a snapshot or another deck">Compare</button>
           <button className="btn btn-sm" onClick={() => setIe('import')}>Import</button>
@@ -179,7 +225,7 @@ export function DeckPage({ id }: { id: string }) {
         ))}
       </nav>
 
-      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} view-${view.mode}`}>
+      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} ${viewRight ? 'view-right' : ''} ${hasViewRight ? 'has-view-right' : ''} view-${view.mode}`}>
         <div className="col col-search" ref={searchColRef}>
           {searchHidden ? (
             <button type="button" className="search-rail" onClick={() => setSearchMode('collapsed')} title="Show Card Search" aria-label="Show Card Search">
@@ -187,9 +233,10 @@ export function DeckPage({ id }: { id: string }) {
             </button>
           ) : <SearchPanel deck={deck} board={board} mode={searchMode} onMode={setSearchMode}
             findCommanderRequest={findCommander} onFindCommanderDone={() => setFindCommander(false)} />}
-          <ViewPanel deck={deck} board={board} />
+          {!viewRight && viewPanel}
         </div>
-        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander} /></div>
+        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander}
+          focus={{ on: focusOn, toggle: toggleFocus }} /></div>
         <div className="col col-details">
           {metricsMode === 'hidden' ? (
             <button type="button" className="search-rail metrics-rail" onClick={() => setMetricsMode('collapsed')} title="Show Metrics" aria-label="Show Metrics">
@@ -197,9 +244,11 @@ export function DeckPage({ id }: { id: string }) {
               <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Legal' : 'Not legal yet'} />
             </button>
           ) : <DeckDetails deck={deck} validation={validation} filter={filter} setFilter={setFilterAndShow} mode={metricsMode} onMode={setMetricsMode} />}
+          {viewRight && viewPanel}
         </div>
       </div>
 
+      {notes && <DeckNotesModal deck={deck} onClose={() => setNotes(false)} />}
       {history && <DeckHistoryModal deck={deck} onClose={() => setHistory(false)} onCompare={(snapId) => { setHistory(false); setCompare({ initial: `snap:${snapId}` }); }} />}
       {compare && <CompareModal deck={deck} initial={compare.initial} onClose={() => setCompare(null)} />}
       {toCollection && <DeckToCollectionModal deck={deck} onClose={() => setToCollection(false)} />}
