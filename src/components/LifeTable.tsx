@@ -9,6 +9,7 @@ import { contrast, mix } from '../lib/themes';
 import { BackgroundPicker, panelBackground, PlayerTools } from './LifeTools';
 import { LifeNumberStyle } from './LifeNumberStyle';
 import { lifeNumberVars } from '../lib/lifeStyle';
+import { CheckIcon, MenuIcon, RadiationIcon, RedoIcon, WarnIcon, UndoIcon } from './icons';
 
 /** An object URL for an uploaded image (revoked when it's no longer shown). */
 function useImageUrl(id: string | undefined): string | undefined {
@@ -141,9 +142,9 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
       ))}
       {/* Solo: at the top of the one panel, clear of the life total in the middle. */}
       <div className={`life-center${game.players.length === 1 ? ' solo' : ''}`}>
-        <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo">↶</button>
-        <button className="life-center-btn main" onClick={() => setMenu('main')} aria-label="Game menu">☰</button>
-        <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo">↷</button>
+        <button className="life-center-btn" onClick={() => apply(undo)} disabled={!game.past.length} aria-label="Undo"><UndoIcon /></button>
+        <button className="life-center-btn main" onClick={() => setMenu('main')} aria-label="Game menu"><MenuIcon /></button>
+        <button className="life-center-btn" onClick={() => apply(redo)} disabled={!game.future.length} aria-label="Redo"><RedoIcon /></button>
         <button className="life-center-btn turn" onClick={() => apply(passTurn)} aria-label={`Pass turn (turn ${turn?.round ?? 1} now)`} title="Pass turn">
           <span className="life-turn-label" aria-hidden>Turn</span>
           <span aria-hidden>{turn?.round ?? 1}</span>
@@ -182,7 +183,7 @@ export function LifeTable({ game, onChange, onNewGame, onExit }: {
         <div className="life-menu-backdrop" onClick={() => setMenu(false)}>
           <div className="life-menu panel" role="dialog" aria-label="Game menu" onClick={(e) => e.stopPropagation()}>
             {tracked && !recorded && <button className="btn btn-primary" onClick={() => setMenu('result')}>Record result…</button>}
-            {recorded && <button className="btn" onClick={() => setMenu('result')}>✓ Result recorded · Edit…</button>}
+            {recorded && <button className="btn" onClick={() => setMenu('result')}><CheckIcon /> Result recorded · Edit…</button>}
             {!tracked && <button className="btn" onClick={() => setMenu('result')}>Record result…</button>}
             <button className="btn" onClick={() => setMenu('table')}>Table background…</button>
             <button className="btn" onClick={() => setMenu('numbers')}>Life numbers…</button>
@@ -287,7 +288,7 @@ function CounterBadges({ player: p }: { player: Player }) {
     <span className="life-badges">
       {shown.map((k) => (
         <span key={k} className={`life-badge ${k} ${k === 'poison' && n(k) >= LETHAL_POISON ? 'lethal' : ''}`} aria-label={`${n(k)} ${k}`}>
-          {k === 'rad' ? <span className="life-badge-icon" aria-hidden>☢</span> : <span className={`life-badge-icon sym-${k}`} aria-hidden />}
+          {k === 'rad' ? <span className="life-badge-icon" aria-hidden><RadiationIcon /></span> : <span className={`life-badge-icon sym-${k}`} aria-hidden />}
           {n(k)}
         </span>
       ))}
@@ -329,7 +330,7 @@ function PlayerPanel({ player: p, rotate, first, active, onLife, extras, seeThro
         <span className="life-total">{p.life}</span>
         <CounterBadges player={p} />
         <span className={`life-delta ${delta ? 'on' : ''} ${delta < 0 ? 'down' : 'up'}`} aria-live="polite">{delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : ''}</span>
-        {warn.length > 0 && <span className="life-warn">⚠ {warn.join(' · ')}</span>}
+        {warn.length > 0 && <span className="life-warn"><WarnIcon /> {warn.join(' · ')}</span>}
         {p.eliminated && <span className="life-warn">Eliminated</span>}
       </div>
       {extras}

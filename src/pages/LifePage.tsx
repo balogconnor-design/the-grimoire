@@ -10,6 +10,7 @@ import { cardImage, commanderEntry } from '../lib/rules';
 import { searchCards } from '../lib/scryfall';
 import { getSettings, loadSavedGame, pruneImages, saveGame, useDecks } from '../lib/store';
 import type { Card, Deck } from '../types';
+import { DiceIcon } from '../components/icons';
 
 /**
  * Life tracker: one shared device in the middle of the table. Offers to resume a saved game, sets up
@@ -150,7 +151,7 @@ function Setup({ game, onChange }: { game: Game; onChange: (g: Game) => void }) 
       )}
 
       <div className="life-setup-actions">
-        {!solo && <button className="btn" onClick={roll} disabled={!!rolling}>🎲 Who goes first?</button>}
+        {!solo && <button className="btn" onClick={roll} disabled={!!rolling}><DiceIcon /> Who goes first?</button>}
         <button className="btn btn-primary" onClick={() => onChange(startGame(game))}>Start game</button>
       </div>
     </div>

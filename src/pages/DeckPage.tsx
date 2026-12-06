@@ -34,6 +34,7 @@ import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
 import { DeckToCollectionModal } from '../components/AddCardsModal';
 import { DeckNotesModal } from '../components/DeckNotes';
+import { BackIcon, TrashIcon } from '../components/icons';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -156,7 +157,7 @@ export function DeckPage({ id }: { id: string }) {
   return (
     <div className="deck-page">
       <header className="deck-header">
-        <button className="btn btn-ghost" onClick={() => navigate('/')}>← Library</button>
+        <button className="btn btn-ghost" onClick={() => navigate('/')}><BackIcon /> Library</button>
         <FavStar on={!!deck.favorite} onToggle={() => toggleDeckFavorite(deck.id)} size="md" label="favorite deck" />
         <input
           className="deck-name-input" value={deck.name} aria-label="Deck name"
@@ -205,7 +206,7 @@ export function DeckPage({ id }: { id: string }) {
               <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
             </>
           ) : (
-            <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirmDelete(true)}>🗑 Delete deck</button>
+            <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirmDelete(true)}><TrashIcon /> Delete deck</button>
           )}
         </div>
       </header>

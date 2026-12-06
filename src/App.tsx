@@ -13,6 +13,7 @@ import { DataSafety } from './components/DataSafety';
 import { CrashTest, ErrorBoundary } from './components/ErrorBoundary';
 import { isNativeApp, isPortable } from './lib/device';
 import logoUrl from './assets/grimoire-logo.png';
+import { HelpIcon, SettingsIcon } from './components/icons';
 
 export function App() {
   const path = usePath();
@@ -37,8 +38,8 @@ export function App() {
         </nav>
         <span className="muted small topbar-tag">card data from Scryfall</span>
         <InboxBell />
-        <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about">?</button>
-        <button className={`icon-btn theme-btn ${section === 'settings' ? 'on' : ''}`} onClick={() => navigate('/settings')} title="Settings" aria-label="Settings">⚙</button>
+        <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about"><HelpIcon /></button>
+        <button className={`icon-btn theme-btn ${section === 'settings' ? 'on' : ''}`} onClick={() => navigate('/settings')} title="Settings" aria-label="Settings"><SettingsIcon /></button>
       </header>
       <DataSafety />
       <HoverArtLayer />

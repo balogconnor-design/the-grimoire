@@ -1,4 +1,5 @@
 import type { ImportResult } from '../lib/actions';
+import { SearchIcon } from './icons';
 
 /** Added count plus the cards that couldn't be found, each with a button that searches for it. */
 export function ImportResultView({ result, onSearch }: { result: ImportResult; onSearch: (name: string) => void }) {
@@ -14,7 +15,7 @@ export function ImportResultView({ result, onSearch }: { result: ImportResult; o
           {result.missing.map((m, i) => (
             <li key={`${m.name}-${i}`}>
               <span>{m.qty > 1 ? `${m.qty}× ` : ''}{m.name}</span>
-              <button type="button" className="btn btn-sm" onClick={() => onSearch(m.name)} title={`Search for ${m.name}`}>⌕ Search</button>
+              <button type="button" className="btn btn-sm" onClick={() => onSearch(m.name)} title={`Search for ${m.name}`}><SearchIcon /> Search</button>
             </li>
           ))}
         </ul>

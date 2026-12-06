@@ -11,6 +11,7 @@ import { loadPhoto, scaled } from '../lib/scan/ocr';
 import { searchCards } from '../lib/scryfall';
 import { putImage } from '../lib/store';
 import type { Card } from '../types';
+import { ChevronDownIcon, ChevronUpIcon, CrownIcon, MapIcon, SwordsIcon } from './icons';
 
 type Apply = (fn: (g: Game) => Game) => void;
 export type ToolTab = 'damage' | 'counters' | 'tokens' | 'look';
@@ -88,7 +89,7 @@ export function PlayerTools({ game, player: p, apply, rotate = 0 }: { game: Game
     <>
       <div className="life-bar">
         <button className="life-chip" onClick={() => setOpen('damage')} aria-label={`${p.name}: commander damage and tax`}>
-          ⚔ {maxCmd > 0 ? maxCmd : ''}{casts > 0 ? ` · Tax ${p.casts.map(commanderTax).join('/')}` : ''}
+          <SwordsIcon /> {maxCmd > 0 ? maxCmd : ''}{casts > 0 ? ` · Tax ${p.casts.map(commanderTax).join('/')}` : ''}
         </button>
         <button className="life-chip" onClick={() => setOpen('counters')} aria-label={`${p.name}: counters`}>
           {shownCounters.length ? shownCounters.map(([k, n]) => `${counterLabel(k)} ${n}`).join(' · ') : 'Counters'}
@@ -96,8 +97,8 @@ export function PlayerTools({ game, player: p, apply, rotate = 0 }: { game: Game
         <button className="life-chip" onClick={() => setOpen('tokens')} aria-label={`${p.name}: tokens`}>
           {tokenCount ? `${tokenCount} token${tokenCount === 1 ? '' : 's'}` : 'Tokens'}
         </button>
-        {game.monarch === p.id && <span className="life-chip on" role="note">👑 Monarch</span>}
-        {game.initiative === p.id && <span className="life-chip on" role="note">🗺 Initiative</span>}
+        {game.monarch === p.id && <span className="life-chip on" role="note"><CrownIcon /> Monarch</span>}
+        {game.initiative === p.id && <span className="life-chip on" role="note"><MapIcon /> Initiative</span>}
       </div>
       {lethal.length > 0 && !p.eliminated && (
         <div className="life-lethal" role="alert">
@@ -175,14 +176,14 @@ function CountersTab({ game, player: p, apply }: { game: Game; player: Player; a
     setName('');
   };
   // Tapping it again while holding it gives it up.
-  const marker = (m: 'monarch' | 'initiative', icon: string) => (
+  const marker = (m: 'monarch' | 'initiative', icon: ReactNode) => (
     <button className={`btn btn-sm ${game[m] === p.id ? 'btn-gold' : ''}`} aria-pressed={game[m] === p.id} onClick={() => apply((g) => toggleMarker(g, m, p.id))}>
       {icon} {game[m] === p.id ? `Give up ${m}` : `Take ${m}`}
     </button>
   );
   return (
     <>
-      <div className="life-tools-actions">{marker('monarch', '👑')}{marker('initiative', '🗺')}</div>
+      <div className="life-tools-actions">{marker('monarch', <CrownIcon />)}{marker('initiative', <MapIcon />)}</div>
       <p className="life-tools-note">One player holds each marker at a time. Taking it moves it from whoever has it.</p>
       <h4>Counters</h4>
       {BUILT_IN_COUNTERS.map((k) => {
@@ -401,7 +402,7 @@ function TokenRow({ player: p, token: t, apply }: { player: Player; token: Playe
         <button className="icon-btn sm" aria-label={`Remove ${t.name} tokens`} onClick={() => apply((g) => removeToken(g, p.id, t.id))}>×</button>
       </div>
       <button className="life-token-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {summary || 'Counters & keywords'} <span aria-hidden>{open ? '▴' : '▾'}</span>
+        {summary || 'Counters & keywords'} <span aria-hidden>{open ? <ChevronUpIcon /> : <ChevronDownIcon />}</span>
       </button>
       {open && (
         <div className="life-token-extras">

@@ -15,6 +15,7 @@ import { TagModal } from './TagModal';
 import { AddToCollectionModal } from './CollectionModals';
 import { SavedSearches } from './SavedSearches';
 import { SCOPE_META, type TagScope } from './TagEditor';
+import { SearchIcon, AdvancedIcon, TagIcon, StarIcon } from './icons';
 
 const quoteTag = (t: string) => (/\s/.test(t) ? `"${t}"` : t);
 
@@ -108,7 +109,7 @@ export function GlobalSearch() {
       <form className="search-form" onSubmit={onSubmit}>
         <div className="search-row">
           <div className="search-wrap">
-            <span className="search-icon" aria-hidden>⌕</span>
+            <span className="search-icon" aria-hidden><SearchIcon /></span>
             <input
               className="input library-search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder='Search every card… e.g. t:dragon usd<5, tag:ramp, is:owned status:sell' aria-label="Search all cards"
@@ -119,16 +120,16 @@ export function GlobalSearch() {
         </div>
         <div className="search-options">
           <button type="button" className={`chip ${showAdv ? 'chip-on' : ''}`} onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv}>
-            ⚙ Advanced{advCount > 0 && <span className="adv-count">{advCount}</span>}
+            <AdvancedIcon /> Advanced{advCount > 0 && <span className="adv-count">{advCount}</span>}
           </button>
           <SavedSearches query={query} onApply={apply} />
           <button type="button" className={`chip ${showTags ? 'chip-on' : ''}`} onClick={() => setShowTags((v) => !v)} aria-pressed={showTags}>
-            🏷 Tags
+            <TagIcon /> Tags
           </button>
           <button
             type="button" className={`chip ${favOnly ? 'chip-gold' : ''}`} aria-pressed={favOnly} title="Only favorite cards (owned or not)"
             onClick={() => { const on = !favOnly; setFavOnly(on); if (on || [query.trim(), advQuery].join(' ').trim() || results) void run(undefined, on); }}
-          >★ Favorites</button>
+          ><StarIcon /> Favorites</button>
           <select className="input input-sm" value={order} onChange={(e) => setOrder(e.target.value as SortOrder)} aria-label="Sort by">
             {SORT_ORDERS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
           </select>
@@ -170,7 +171,7 @@ export function GlobalSearch() {
       {loading && <div className="loading">Searching…</div>}
       {!loading && next && <button className="btn btn-ghost load-more" onClick={more}>Load more results</button>}
       {!loading && results?.length === 0 && !error && (
-        <div className="empty">{favOnly && localOnly ? 'No favorite cards yet. Use ☆ on any card to add it.' : 'No cards match that search.'}</div>
+        <div className="empty">{favOnly && localOnly ? <>No favorite cards yet. Use <StarIcon on={false} /> on any card to add it.</> : 'No cards match that search.'}</div>
       )}
       </>)}
 

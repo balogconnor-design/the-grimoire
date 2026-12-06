@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { entrySorter, groupByColors, SORT_OPTIONS, type SortBy } from '../lib/deckGroups';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Board, Card, Deck, DeckEntry, DeckFilter, TypeCategory } from '../types';
@@ -27,6 +28,7 @@ import { ManageScryfallTags } from './ScryfallTagSettings';
 import { useScryfallTags, useScryfallTagStatus } from '../lib/scryfallTags';
 import { defaultGroupTags, entryTags, groupByManaValue, groupByTag, mainGroup, OTHER_GROUP } from '../lib/deckTags';
 import { GroupTagsModal, readGroupTags, saveGroupTags } from './GroupTagsModal';
+import { SwapIcon, ChevronDownIcon, ChevronRightIcon, CircleIcon, OwnedIcon, SplitIcon, ColumnsIcon, PartOwnedIcon, GridIcon, ListIcon, FocusIcon, UnfocusIcon, SettingsIcon, CartIcon, TableIcon, TagIcon, TrashIcon, WarnIcon, CloseIcon, StarIcon } from './icons';
 
 interface Props {
   deck: Deck;
@@ -54,8 +56,8 @@ const GROUP_BY_KEY = 'grimoire.deckGroupBy';
 type DeckView = 'list' | 'grid' | 'table';
 const VIEW_KEY = 'grimoire.deckView';
 const SORT_KEY = 'grimoire.deckSort';
-const DECK_VIEWS: { value: DeckView; label: string; icon: string }[] = [
-  { value: 'list', label: 'List', icon: '☰' }, { value: 'grid', label: 'Grid', icon: '▦' }, { value: 'table', label: 'Table', icon: '▤' },
+const DECK_VIEWS: { value: DeckView; label: string; icon: ReactNode }[] = [
+  { value: 'list', label: 'List', icon: <ListIcon /> }, { value: 'grid', label: 'Grid', icon: <GridIcon /> }, { value: 'table', label: 'Table', icon: <TableIcon /> },
 ];
 const readSetting = <T extends string>(k: string, allowed: readonly T[], fallback: T): T => {
   try { const v = localStorage.getItem(k) as T | null; return v && allowed.includes(v) ? v : fallback; } catch { return fallback; }
@@ -321,7 +323,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
     );
   };
   const ownMark = (state: string, title: string) => state === 'skip' ? null : (
-    <span className={`own-mark ${state}`} title={title} aria-label={title}>{state === 'full' ? '✓' : state === 'part' ? '◐' : '○'}</span>
+    <span className={`own-mark ${state}`} title={title} aria-label={title}>{state === 'full' ? <OwnedIcon /> : state === 'part' ? <PartOwnedIcon /> : <CircleIcon />}</span>
   );
   /**
    * Rows can be dragged (same in every view): onto the view panel to pin the card, onto another of
@@ -370,8 +372,8 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
             </button>
             <span className="grid-badges">
               {e.qty > 1 && <span className="grid-qty">{e.qty}×</span>}
-              {isCmd && <span className="grid-cmd" title="Commander">★</span>}
-              {problems && <span className="grid-problem">⚠</span>}
+              {isCmd && <span className="grid-cmd" title="Commander"><StarIcon /></span>}
+              {problems && <span className="grid-problem"><WarnIcon /></span>}
             </span>
             <span className="grid-own">{ownMark(ownState, ownTitle)}</span>
             <div className="grid-actions">
@@ -436,9 +438,9 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
               <td className="num">{e.qty}</td>
               <td>
                 <span className="deck-table-name">
-                  {isCmd && <span className="cmd-star" title="Commander">★</span>}
+                  {isCmd && <span className="cmd-star" title="Commander"><StarIcon /></span>}
                   <span className="truncate">{e.card.name}</span>
-                  {problems && <span className="problem-icon" title={problems.join('\n')}>⚠</span>}
+                  {problems && <span className="problem-icon" title={problems.join('\n')}><WarnIcon /></span>}
                 </span>
               </td>
               <td><ManaCost cost={manaCost(e.card)} size={13} /></td>
@@ -452,7 +454,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
                 <button className="icon-btn sm" onClick={() => setQty(deck.id, e.uid, e.qty - 1)} aria-label={`Remove one ${e.card.name}`} title="Remove one">−</button>
                 <button className="icon-btn sm" onClick={() => setQty(deck.id, e.uid, e.qty + 1)} disabled={isCmd} aria-label={`Add one ${e.card.name}`} title="Add one">+</button>
                 {ownPriceBtn(e, own)}
-                <button className="icon-btn sm danger" onClick={() => removeEntry(deck.id, e.uid)} aria-label={`Remove ${e.card.name}`} title="Remove">🗑</button>
+                <button className="icon-btn sm danger" onClick={() => removeEntry(deck.id, e.uid)} aria-label={`Remove ${e.card.name}`} title="Remove"><TrashIcon /></button>
               </td>
             </tr>
           );
@@ -475,7 +477,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
             <>
               <img className="commander-art" src={cardImage(cmd.card, 'art_crop')} alt="" />
               <div className="commander-overlay">
-                <div className="commander-label">★ {fmt.id === 'oathbreaker' ? 'Oathbreaker' : 'Commander'}</div>
+                <div className="commander-label"><StarIcon /> {fmt.id === 'oathbreaker' ? 'Oathbreaker' : 'Commander'}</div>
                 <button className="commander-name" onClick={() => setOpen(cmd)}>{cmd.card.name}</button>
                 <div className="commander-meta">
                   <ManaCost cost={manaCost(cmd.card)} size={16} />
@@ -494,10 +496,10 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
                 onClick: onFindCommander,
                 onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFindCommander(); } },
               } : {})}>
-              <span className="commander-label">★ No commander selected</span>
+              <span className="commander-label"><StarIcon /> No commander selected</span>
               <span className="muted small">
                 {onFindCommander && <><b>Click here to find one</b> (the first card you add becomes your commander), or drag</>}
-                {!onFindCommander && 'Drag'} a legendary creature here from search or the deck list, open it and click <b>Set as Commander</b>, or use ★ on a deck row.
+                {!onFindCommander && 'Drag'} a legendary creature here from search or the deck list, open it and click <b>Set as Commander</b>, or use <StarIcon on={false} /> on a deck row.
                 Its color identity will then limit search results and basic lands.
               </span>
             </div>
@@ -523,7 +525,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
         {splitAvailable && (
           <button type="button" className={`icon-btn sm deck-layout-btn ${split ? 'on' : ''}`} aria-pressed={split} onClick={() => setSplitOn(!split)}
             title={split ? 'Show one board at a time' : `Show the ${BOARD_LABEL[splitBoard].toLowerCase()} beside the main deck`}
-            aria-label={split ? 'Show one board at a time' : 'Show a second board beside the main deck'}>⫽</button>
+            aria-label={split ? 'Show one board at a time' : 'Show a second board beside the main deck'}><SplitIcon /></button>
         )}
         <span className="board-price">{formatUSD(boardPrice(deck, board, skips))}</span>
       </div>
@@ -545,7 +547,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
             <option value="none">None</option>
           </select>
           {groupBy === 'tag' && (
-            <button type="button" className="icon-btn sm group-tags-btn" title="Choose which tags become sections" aria-label="Choose tags to group by" onClick={() => setPickingTags(true)}>⚙</button>
+            <button type="button" className="icon-btn sm group-tags-btn" title="Choose which tags become sections" aria-label="Choose tags to group by" onClick={() => setPickingTags(true)}><SettingsIcon /></button>
           )}
           {groupBy === 'tag' && customTags && (
             <button type="button" className="link-btn small" title="Go back to the deck's most common tags" onClick={() => chooseTags(null)}>Reset tags</button>
@@ -567,9 +569,9 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
         {view === 'list' && possibleCols > 1 && (
           <button type="button" className={`icon-btn sm deck-layout-btn ${columnsOn ? 'on' : ''}`} aria-pressed={columnsOn} onClick={() => setColumnsOn(!columnsOn)}
             title={columnsOn ? 'Show one long list' : `Lay the groups out in ${possibleCols} columns`}
-            aria-label={columnsOn ? 'Show one long list' : 'Show the groups in columns'}>▥</button>
+            aria-label={columnsOn ? 'Show one long list' : 'Show the groups in columns'}><ColumnsIcon /></button>
         )}
-        <button className={`chip ${favOnly ? 'chip-gold' : ''}`} onClick={() => setFavOnly((f) => !f)} aria-pressed={favOnly} title="Show favorites only">★</button>
+        <button className={`chip ${favOnly ? 'chip-gold' : ''}`} onClick={() => setFavOnly((f) => !f)} aria-pressed={favOnly} title="Show favorites only" aria-label="Show favorites only"><StarIcon on={favOnly} /></button>
         {board === 'main' && (
           <button className={`btn btn-sm ${showBasics ? 'btn-primary' : ''}`} onClick={() => setShowBasics((s) => !s)}>
             + Basic lands
@@ -578,7 +580,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
         {focus && (
           <button type="button" className={`icon-btn sm deck-layout-btn deck-focus-btn ${focus.on ? 'on' : ''}`} aria-pressed={focus.on} onClick={focus.toggle}
             title={focus.on ? 'Put Card Search and Metrics back' : 'Focus the deck: hide Card Search and Metrics for the most room'}
-            aria-label={focus.on ? 'Leave deck focus' : 'Focus the deck'}>{focus.on ? '⤡' : '⤢'}</button>
+            aria-label={focus.on ? 'Leave deck focus' : 'Focus the deck'}>{focus.on ? <UnfocusIcon /> : <FocusIcon />}</button>
         )}
       </div>
       </div>
@@ -606,26 +608,26 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
           <span className="muted small">Showing {shown} card{shown === 1 ? '' : 's'}:</span>
           {filter.cmc != null && (
             <button className="chip chip-on" onClick={() => setFilter({ ...filter, cmc: undefined })}>
-              Mana value {filter.cmc === 7 ? '7+' : filter.cmc} ✕
+              Mana value {filter.cmc === 7 ? '7+' : filter.cmc} <CloseIcon />
             </button>
           )}
           {filter.type && (
-            <button className="chip chip-on" onClick={() => setFilter({ ...filter, type: undefined })}>{filter.type} ✕</button>
+            <button className="chip chip-on" onClick={() => setFilter({ ...filter, type: undefined })}>{filter.type} <CloseIcon /></button>
           )}
           {filter.color && (
             <button className="chip chip-on" onClick={() => setFilter({ ...filter, color: undefined })}>
-              <ManaSymbol symbol={filter.color} size={13} /> {COLOR_NAMES[filter.color]} ✕
+              <ManaSymbol symbol={filter.color} size={13} /> {COLOR_NAMES[filter.color]} <CloseIcon />
             </button>
           )}
           {filter.producer && (
             <button className="chip chip-on" onClick={() => setFilter({ ...filter, producer: undefined })}>
-              {{ all: 'Mana producers', rock: 'Mana rocks', dork: 'Mana dorks', other: 'Other mana producers' }[filter.producer]} ✕
+              {{ all: 'Mana producers', rock: 'Mana rocks', dork: 'Mana dorks', other: 'Other mana producers' }[filter.producer]} <CloseIcon />
             </button>
           )}
           {filter.text && (
-            <button className="chip chip-on" onClick={() => setFilter({ ...filter, text: undefined })}>“{filter.text}” ✕</button>
+            <button className="chip chip-on" onClick={() => setFilter({ ...filter, text: undefined })}>“{filter.text}” <CloseIcon /></button>
           )}
-          {favOnly && <button className="chip chip-on" onClick={() => setFavOnly(false)}>★ Favorites ✕</button>}
+          {favOnly && <button className="chip chip-on" onClick={() => setFavOnly(false)}><StarIcon /> Favorites <CloseIcon /></button>}
           <button className="link-btn small" onClick={() => { setFilter({}); setFavOnly(false); }}>Clear all</button>
         </div>
       )}
@@ -687,7 +689,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
                 onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(g.type)) n.delete(g.type); else n.add(g.type); return n; })}
                 aria-expanded={!isCollapsed}
               >
-                <span className="caret">{isCollapsed ? '▸' : '▾'}</span>
+                <span className="caret">{isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
                 <span className="group-name">
                   {isTagGroup && <span className={`tag-icon group-tag-icon ${g.scryfall ? 'scryfall' : ''}`} aria-hidden>{g.scryfall ? SCOPE_META.scryfall.icon : SCOPE_META.card.icon}</span>}
                   {g.type === 'Commander' && fmt.id === 'oathbreaker' ? 'Oathbreaker' : isTagGroup ? g.type.replace(/^./, (c) => c.toUpperCase()) : g.type}
@@ -725,13 +727,13 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
                           <button className="entry-name" onClick={() => { hideArt(); setOpen(e); }}>
                             {ownState !== 'skip' && (
                               <span className={`own-mark ${ownState}`} title={ownTitle} aria-label={ownTitle}>
-                                {ownState === 'full' ? '✓' : ownState === 'part' ? '◐' : '○'}
+                                {ownState === 'full' ? <OwnedIcon /> : ownState === 'part' ? <PartOwnedIcon /> : <CircleIcon />}
                               </span>
                             )}
-                            {isCmd && <span className="cmd-star" title="Commander">★</span>}
+                            {isCmd && <span className="cmd-star" title="Commander"><StarIcon /></span>}
                             <span className="truncate">{e.card.name}</span>
-                            {e.favorite && <span className="fav-inline" title="Favorite">★</span>}
-                            {problems && <span className="problem-icon" title={problems.join('\n')}>⚠</span>}
+                            {e.favorite && <span className="fav-inline" title="Favorite"><StarIcon /></span>}
+                            {problems && <span className="problem-icon" title={problems.join('\n')}><WarnIcon /></span>}
                           </button>
                           <TagList groups={[{ scope: 'global', tags: globalTags.get(e.card.name) ?? [] }, { scope: 'card', tags: e.tags ?? [] }, { scope: 'scryfall', tags: entryTags(e, tagSrc).scryfall }]} max={3} onTagClick={onTagClick} />
                         </div>
@@ -740,29 +742,29 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
                         <div className="entry-actions">
                           <FavStar on={!!e.favorite} onToggle={() => toggleEntryFavorite(deck.id, e.uid)} />
                           {ownPriceBtn(e, own)}
-                          <button className="icon-btn sm" title="Tag (card tags for this deck)" aria-label={`Tag ${e.card.name}`} onClick={() => { hideArt(); setTagging(e); }}>🏷</button>
+                          <button className="icon-btn sm" title="Tag (card tags for this deck)" aria-label={`Tag ${e.card.name}`} onClick={() => { hideArt(); setTagging(e); }}><TagIcon /></button>
                           {own && own.missing > 0 && (
                             <button
                               className="icon-btn sm" title={`Mark ${own.missing} as purchased / owned — adds this print to your collection`}
                               aria-label={`Mark ${e.card.name} owned`} onClick={() => { hideArt(); setBuying({ entry: e, qty: own.missing }); }}
-                            >🛒</button>
+                            ><CartIcon /></button>
                           )}
                           {fmt.hasCommander && board === 'main' && !isCmd && canBeCommander(e.card, fmt) && (
-                            <button className="icon-btn sm" title="Set as commander" onClick={() => makeCommander(e.card)}>★</button>
+                            <button className="icon-btn sm" title="Set as commander" aria-label="Set as commander" onClick={() => makeCommander(e.card)}><StarIcon on={false} /></button>
                           )}
                           {isCmd && (
-                            <button className="icon-btn sm" title="Unset commander" onClick={() => clearCommander(deck.id)}>☆</button>
+                            <button className="icon-btn sm" title="Unset commander" aria-label="Unset commander" onClick={() => clearCommander(deck.id)}><StarIcon /></button>
                           )}
-                          <select
+                          <span className="move-select-wrap" title="Move to board"><SwapIcon /><select
                             className="move-select" value="" aria-label="Move to board"
                             onChange={(ev) => { moveEntry(deck.id, e.uid, ev.target.value as Board); toast(`Moved ${e.card.name} to ${BOARD_LABEL[ev.target.value as Board]}`); }}
                           >
-                            <option value="" disabled>⇄</option>
+                            <option value="" disabled>Move to…</option>
                             {(['main', 'side', 'maybe'] as Board[]).filter((b) => b !== board).map((b) => (
                               <option key={b} value={b}>Move to {BOARD_LABEL[b]}</option>
                             ))}
-                          </select>
-                          <button className="icon-btn sm danger" title="Remove" onClick={() => removeEntry(deck.id, e.uid)}>🗑</button>
+                          </select></span>
+                          <button className="icon-btn sm danger" title="Remove" aria-label={`Remove ${e.card.name}`} onClick={() => removeEntry(deck.id, e.uid)}><TrashIcon /></button>
                         </div>
                       </li>
                     );

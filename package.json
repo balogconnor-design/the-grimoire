@@ -21,6 +21,7 @@
     "@capacitor/share": "^8.0.3",
     "@tesseract.js-data/eng": "^1.0.0",
     "idb": "^8.0.3",
+    "lucide-react": "^1.88.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

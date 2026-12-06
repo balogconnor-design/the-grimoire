@@ -9,6 +9,7 @@ import { compareVersions } from '../lib/updates';
 import { UpdateInstall } from './UpdateInstall';
 import { collectionT, notificationsT, setSettings, useSettings, watchT, type Settings } from '../lib/store';
 import type { AlertKind, AppNotification, Card } from '../types';
+import { BellIcon, CircleIcon, TrashIcon, DotIcon } from './icons';
 
 
 /** The global alert switches. Settings → Notifications and the watchlist both show this, on the same settings. */
@@ -50,7 +51,7 @@ export function InboxBell() {
   return (
     <>
       <button className={`icon-btn bell-btn ${open ? 'on' : ''}`} onClick={() => setOpen(true)} title="Notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
-        🔔{unread > 0 && <span className="bell-badge" aria-hidden>{unread > 99 ? '99+' : unread}</span>}
+        <BellIcon />{unread > 0 && <span className="bell-badge" aria-hidden>{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && <InboxModal onClose={() => setOpen(false)} />}
     </>
@@ -111,8 +112,8 @@ function InboxModal({ onClose }: { onClose: () => void }) {
                   </span>
                 </button>
                 <span className="inbox-actions">
-                  <button className="icon-btn sm" title={n.read ? 'Mark unread' : 'Mark read'} aria-label={n.read ? 'Mark unread' : 'Mark read'} onClick={() => setRead(n, !n.read)}>{n.read ? '○' : '●'}</button>
-                  <button className="icon-btn sm danger" title="Delete" aria-label="Delete notification" onClick={() => void notificationsT.remove(n.id)}>🗑</button>
+                  <button className="icon-btn sm" title={n.read ? 'Mark unread' : 'Mark read'} aria-label={n.read ? 'Mark unread' : 'Mark read'} onClick={() => setRead(n, !n.read)}>{n.read ? <CircleIcon /> : <DotIcon />}</button>
+                  <button className="icon-btn sm danger" title="Delete" aria-label="Delete notification" onClick={() => void notificationsT.remove(n.id)}><TrashIcon /></button>
                 </span>
               </li>
             ))}

@@ -6,6 +6,7 @@ import { setCardDrag, setDragPreview } from '../lib/dnd';
 import { setCardFavorite } from '../lib/actions';
 import { pinOnRightClick } from '../lib/viewPanel';
 import { TagList, type TagScope } from './TagEditor';
+import { CheckIcon, CollectionIcon, TagIcon, CloseIcon, StarIcon } from './icons';
 
 /** A search-result card tile with ownership + tag info and quick actions. */
 export function CardResult({ card, subject, onOpen, onTag, onTagClick, onCollect, addButton, badge, draggable, dim, onRemove, onRightClick }: {
@@ -43,7 +44,7 @@ export function CardResult({ card, subject, onOpen, onTag, onTagClick, onCollect
         </button>
         <div className="result-badges">
           {badge}
-          {owned > 0 && <span className="owned-badge" title="Copies in your collection (any print)">✓ {owned} owned</span>}
+          {owned > 0 && <span className="owned-badge" title="Copies in your collection (any print)"><CheckIcon /> {owned} owned</span>}
           {decks.length > 0 && <span className="decks-badge" title={decks.join('\n')}>{decks.length} deck{decks.length === 1 ? '' : 's'}</span>}
         </div>
         {addButton}
@@ -52,11 +53,11 @@ export function CardResult({ card, subject, onOpen, onTag, onTagClick, onCollect
           title={subject.favorite ? 'Remove from favorites' : 'Add to favorites'}
           aria-label={subject.favorite ? `Unfavorite ${card.name}` : `Favorite ${card.name}`}
           onClick={() => setCardFavorite(card, !subject.favorite)}
-        >{subject.favorite ? '★' : '☆'}</button>
+        ><StarIcon on={!!subject.favorite} /></button>
         <div className="result-actions">
-          {onRemove && <button className="mini-btn mini-remove" onClick={onRemove} title="Remove from the view panel" aria-label={`Remove ${card.name} from the view panel`}>✕</button>}
-          <button className="mini-btn" onClick={onTag} title="Tag this card" aria-label={`Tag ${card.name}`}>🏷</button>
-          <button className="mini-btn" onClick={onCollect} title="Add to collection" aria-label={`Add ${card.name} to collection`}>◈+</button>
+          {onRemove && <button className="mini-btn mini-remove" onClick={onRemove} title="Remove from the view panel" aria-label={`Remove ${card.name} from the view panel`}><CloseIcon /></button>}
+          <button className="mini-btn" onClick={onTag} title="Tag this card" aria-label={`Tag ${card.name}`}><TagIcon /></button>
+          <button className="mini-btn" onClick={onCollect} title="Add to collection" aria-label={`Add ${card.name} to collection`}><CollectionIcon /></button>
         </div>
       </div>
       <div className="result-foot">

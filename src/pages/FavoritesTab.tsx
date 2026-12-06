@@ -7,6 +7,7 @@ import { CardModal } from '../components/CardModal';
 import { TagModal } from '../components/TagModal';
 import { AddToCollectionModal } from '../components/CollectionModals';
 import { SCOPE_META, type TagScope } from '../components/TagEditor';
+import { SearchIcon, StarIcon } from '../components/icons';
 
 /** Every favorite card, whether you own a copy or not. */
 export function FavoritesTab() {
@@ -34,7 +35,7 @@ export function FavoritesTab() {
     <div className="favorites-tab">
       <div className="library-toolbar">
         <div className="search-wrap">
-          <span className="search-icon" aria-hidden>⌕</span>
+          <span className="search-icon" aria-hidden><SearchIcon /></span>
           <input
             className="input library-search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter favorites… e.g. sol ring, t:creature, #ramp, is:owned" aria-label="Filter favorites"
@@ -47,7 +48,7 @@ export function FavoritesTab() {
 
       {favorites.length === 0 ? (
         <div className="empty">
-          No favorite cards yet. Use ☆ on any card (in search results or the card view) to add it here, whether you own it or not.
+          No favorite cards yet. Use <StarIcon on={false} /> on any card (in search results or the card view) to add it here, whether you own it or not.
         </div>
       ) : shown.length === 0 ? (
         <div className="empty">No favorites match that filter.</div>

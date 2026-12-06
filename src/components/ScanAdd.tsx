@@ -11,6 +11,7 @@ import type { Grid } from '../lib/scan/grid';
 import { ScanGrid } from './ScanGrid';
 import type { NameIndex } from '../lib/scan/names';
 import { isPdf, pdfPages } from '../lib/scan/pdf';
+import { BackIcon, CameraIcon, ChevronDownIcon, ChevronRightIcon, GridIcon, RotateIcon, CloseIcon } from './icons';
 
 /** A photo to scan. With a grid it's a binder page, read pocket by pocket; without, loose cards. */
 interface Photo { id: string; file: File; url: string; rotation: Rotation; grid?: Grid; scanned: boolean; found?: number; empty?: number }
@@ -183,11 +184,11 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
           <p className="muted small">
             Photograph one card, a few laid out flat, or a binder page. Hold the phone straight above them, use even light without
             glare, and keep the cards upright. Scans from a flatbed scanner work too, as images or a PDF (each page is read as a
-            photo). For a binder page, tap ▦ on the photo and lay a grid over its pockets. English cards only for now. Nothing
+            photo). For a binder page, tap <GridIcon /> on the photo and lay a grid over its pockets. English cards only for now. Nothing
             leaves your device except the card names, looked up on Scryfall.
           </p>
           <div className="ie-actions ie-left">
-            <label className="btn btn-primary">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden disabled={!!busy} onChange={onInput} /></label>
+            <label className="btn btn-primary"><CameraIcon /> Take a photo<input type="file" accept="image/*" capture="environment" hidden disabled={!!busy} onChange={onInput} /></label>
             <label className="btn">Choose photos or PDFs<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden disabled={!!busy} onChange={onInput} data-testid="scan-files" /></label>
             <span className="muted small">or drop them here</span>
           </div>
@@ -204,11 +205,11 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
                   <span className="scan-photo-actions">
                     <button className={`btn btn-ghost btn-sm ${p.grid ? 'scan-grid-on' : ''}`} disabled={!!busy}
                       title={p.grid ? `Binder page, ${p.grid.rows} × ${p.grid.cols} grid: change it` : 'Binder page: lay a grid over its pockets'}
-                      aria-label={`Binder grid for photo ${i + 1}`} aria-pressed={!!p.grid} onClick={() => setGridFor(p.id)}>▦</button>
+                      aria-label={`Binder grid for photo ${i + 1}`} aria-pressed={!!p.grid} onClick={() => setGridFor(p.id)}><GridIcon /></button>
                     <button className="btn btn-ghost btn-sm" title="Rotate a quarter turn" aria-label={`Rotate photo ${i + 1}`} disabled={!!busy}
-                      onClick={() => setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, grid: undefined, rotation: ((x.rotation + 90) % 360) as Rotation } : x)))}>⟳</button>
+                      onClick={() => setPhotos((ps) => ps.map((x) => (x.id === p.id ? { ...x, grid: undefined, rotation: ((x.rotation + 90) % 360) as Rotation } : x)))}><RotateIcon /></button>
                     <button className="btn btn-ghost btn-sm" title="Remove" aria-label={`Remove photo ${i + 1}`} disabled={!!busy}
-                      onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}>✕</button>
+                      onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}><CloseIcon /></button>
                   </span>
                 )}
               </div>
@@ -259,7 +260,7 @@ export function ScanAdd({ onDone }: { onDone: () => void }) {
         <section className="scan-group">
           <h4>
             <button className="link-btn" aria-expanded={showConfirmed || !check.length} onClick={() => setShowConfirmed((s) => !s)}>
-              {showConfirmed || !check.length ? '▾' : '▸'} Confirmed ({confirmed.length})
+              {showConfirmed || !check.length ? <ChevronDownIcon /> : <ChevronRightIcon />} Confirmed ({confirmed.length})
             </button>
           </h4>
           {(showConfirmed || !check.length) && confirmed.map((t) => <Tile key={t.id} tile={t} {...tileProps} />)}
@@ -336,7 +337,7 @@ function Tile({ tile, onChange, onRemove, onPrints }: {
           <span className="price small">{formatUSD(finishPrice(card, tile.finish))}</span>
           <button className="btn btn-sm" onClick={() => onPrints(tile.id)}>Change printing</button>
           <button className="btn btn-sm btn-ghost" onClick={() => setFixing((f) => !f)}>Wrong card?</button>
-          <button className="btn btn-sm btn-ghost" aria-label={`Remove ${card.name}`} title="Don't add this card" onClick={() => onRemove(tile.id)}>✕</button>
+          <button className="btn btn-sm btn-ghost" aria-label={`Remove ${card.name}`} title="Don't add this card" onClick={() => onRemove(tile.id)}><CloseIcon /></button>
         </div>
         {fixing && <NameFix busy={busy} onPick={rename} onCancel={() => setFixing(false)} />}
       </div>
@@ -376,7 +377,7 @@ function PrintPicker({ tile, onPick, onBack }: { tile: ScanTile; onPick: (c: Car
         <div>
           <b>{tile.card.name}</b>
           <p className="muted small">Match the art, frame and set symbol to your card. Prices are for the finish you picked ({FINISH_LABEL[tile.finish].toLowerCase()} where it exists).</p>
-          <button className="btn btn-ghost" onClick={onBack}>← Back to review</button>
+          <button className="btn btn-ghost" onClick={onBack}><BackIcon /> Back to review</button>
         </div>
       </div>
       {!prints ? <div className="loading">Loading printings…</div> : (

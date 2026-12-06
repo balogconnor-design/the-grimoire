@@ -4,6 +4,7 @@ import type { Subject } from '../lib/query';
 import { collectionT, decksT, globalTagsT } from '../lib/store';
 import { SCOPE_META, type TagScope } from './TagEditor';
 import { ManageScryfallTags } from './ScryfallTagSettings';
+import { TagIcon, CloseIcon } from './icons';
 
 interface TagGroup { tag: string; scopes: Set<TagScope>; cards: Card[] }
 
@@ -56,7 +57,7 @@ export function TagBrowser({ subjectFor, renderCard, onSearch }: {
   if (!groups.length) {
     return (
       <div className="empty">
-        No tagged cards yet. Use 🏷 on a card to tag it, then search tags with <code>#tagname</code>.{' '}
+        No tagged cards yet. Use <TagIcon /> on a card to tag it, then search tags with <code>#tagname</code>.{' '}
         <ManageScryfallTags />
       </div>
     );
@@ -98,7 +99,7 @@ export function TagBrowser({ subjectFor, renderCard, onSearch }: {
               <h3>{SCOPE_META[scopeOf(g)].icon} {g.tag}</h3>
               <span className="muted small">{g.cards.length} card{g.cards.length === 1 ? '' : 's'}</span>
               <button type="button" className="link-btn small" onClick={() => onSearch(q(g.tag))}>Search <code>{q(g.tag)}</code></button>
-              <button type="button" className="link-btn small tag-group-close" onClick={() => toggle(t)} aria-label={`Close ${g.tag}`}>✕</button>
+              <button type="button" className="link-btn small tag-group-close" onClick={() => toggle(t)} aria-label={`Close ${g.tag}`}><CloseIcon /></button>
             </div>
             <div className="results-grid">{g.cards.map((c) => <Fragment key={c.id}>{renderCard(c)}</Fragment>)}</div>
           </section>

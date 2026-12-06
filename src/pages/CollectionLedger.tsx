@@ -14,6 +14,7 @@ import { DeltaBadge, PLBadge, ValueChart } from '../components/Money';
 import { BuyDeckModal, SellDeckModal, TradeModal } from '../components/TransactionModals';
 import { ItemModal } from '../components/CollectionModals';
 import { LabeledTable } from '../components/LabeledTable';
+import { SwapIcon, ChevronDownIcon, ChevronRightIcon, DownloadIcon, SearchIcon, TrashIcon } from '../components/icons';
 
 export function Stat({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
   return (
@@ -115,7 +116,7 @@ export function Transactions() {
 
       <div className="library-toolbar tx-toolbar">
         <div className="search-wrap">
-          <span className="search-icon" aria-hidden>⌕</span>
+          <span className="search-icon" aria-hidden><SearchIcon /></span>
           <input className="input library-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search card, set, buyer, retailer, notes…" aria-label="Search transactions" />
         </div>
         <select className="input input-sm" value={range} onChange={(e) => setRange(e.target.value)} aria-label="Date range">
@@ -139,8 +140,8 @@ export function Transactions() {
           </select>
         )}
         <span className="spacer" />
-        <button className="btn btn-sm" onClick={() => setTrading(true)}>⇄ Record a trade</button>
-        <button className="btn btn-sm" onClick={() => exportTransactions(rows, 'all')} disabled={!rows.length}>⇩ Export view (.csv)</button>
+        <button className="btn btn-sm" onClick={() => setTrading(true)}><SwapIcon /> Record a trade</button>
+        <button className="btn btn-sm" onClick={() => exportTransactions(rows, 'all')} disabled={!rows.length}><DownloadIcon /> Export view (.csv)</button>
       </div>
       <div className="tag-filter-row">
         {([['all', 'All'], ['in', 'In (bought + received)'], ['out', 'Out (sold + traded)'], ['bought', 'Bought'], ['sold', 'Sold'], ['trades', 'Trades'], ['traded', 'Traded away'], ['received', 'Received in trade']] as [KindFilter, string][]).map(([k, l]) => (
@@ -155,7 +156,7 @@ export function Transactions() {
           <div className="status-toggle">
             {PERIODS.map((p) => <button key={p.id} className={`seg ${period === p.id ? 'on' : ''}`} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
           </div>
-          <button className="link-btn small" onClick={() => exportSummary(rows, period)} disabled={!rows.length}>⇩ CSV</button>
+          <button className="link-btn small" onClick={() => exportSummary(rows, period)} disabled={!rows.length}><DownloadIcon /> CSV</button>
         </div>
         {periods.length === 0 ? <div className="muted small">No transactions in this view.</div> : (
           <div className="table-wrap flat">
@@ -227,7 +228,7 @@ export function Transactions() {
                           <button className="btn btn-sm btn-danger" onClick={() => salesT.remove(s.id)}>Delete</button>
                           <button className="btn btn-sm btn-ghost" onClick={() => setConfirm(null)}>Keep</button>
                         </span>
-                      ) : <button className="icon-btn sm danger" title="Delete record (doesn't change your collection)" onClick={() => setConfirm(s.id)}>🗑</button>}
+                      ) : <button className="icon-btn sm danger" title="Delete record (doesn't change your collection)" aria-label="Delete record" onClick={() => setConfirm(s.id)}><TrashIcon /></button>}
                     </td>
                   </tr>
                 );
@@ -315,7 +316,7 @@ export function PurchasedDecks() {
                     <span><span className="label">Gain / loss</span><PLBadge diff={diff} pct={diff != null && pd.purchasePrice ? (diff / pd.purchasePrice) * 100 : null} /></span>
                     {pd.status === 'owned' && <span><span className="label">7 days</span><DeltaBadge diff={trend?.diff} pct={trend?.pct} /></span>}
                   </span>
-                  <span className="pd-chev" aria-hidden>{isOpen ? '▾' : '▸'}</span>
+                  <span className="pd-chev" aria-hidden>{isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
                 </button>
                 {isOpen && <PurchasedDeckDetail pd={pd} lots={lots} realizedProceeds={realized.proceeds} deckName={deck?.name} onSell={() => setSelling({ pd: pd.id })} />}
               </section>
@@ -358,7 +359,7 @@ function PurchasedDeckDetail({ pd, lots, realizedProceeds, deckName, onSell }: {
                 <button className="btn btn-sm btn-ghost" onClick={() => setConfirm(false)}>Keep</button>
                 <span className="muted tiny">Cards stay in your collection as ordinary lots.</span>
               </>
-            ) : <button className="btn btn-sm btn-ghost" onClick={() => setConfirm(true)}>🗑 Remove</button>}
+            ) : <button className="btn btn-sm btn-ghost" onClick={() => setConfirm(true)}><TrashIcon /> Remove</button>}
           </div>
         </div>
         <div className="table-wrap pd-lots">

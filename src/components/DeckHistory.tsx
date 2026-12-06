@@ -7,6 +7,7 @@ import { snapshotsT, useDecks, wasReported } from '../lib/store';
 import { Modal } from './Modal';
 import { CardLink } from './CardLink';
 import { CardModal } from './CardModal';
+import { SwapIcon, ChevronDownIcon, ChevronRightIcon, CrownIcon, TrashIcon } from './icons';
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const boardSuffix = (b: Board) => (b === 'main' ? '' : ` (${BOARD_LABEL[b].toLowerCase()})`);
@@ -63,13 +64,13 @@ function SessionView({ s }: { s: DeckChangeSession }) {
       <ul className="history-lines">
         {s.commander && (
           <li className="history-cmd">
-            ♛ Commander: {s.commander.from ? <s>{s.commander.from}</s> : <span className="muted">none</span>} → {s.commander.to ?? <span className="muted">none</span>}
+            <CrownIcon /> Commander: {s.commander.from ? <s>{s.commander.from}</s> : <span className="muted">none</span>} → {s.commander.to ?? <span className="muted">none</span>}
           </li>
         )}
         {lines.map((l, i) => (
           <li key={i} className={l.kind === 'add' ? 'pos' : l.kind === 'remove' ? 'neg' : 'moved'}>
             {l.kind === 'move'
-              ? <>⇄ {l.qty > 1 ? `${l.qty}× ` : ''}{l.name} <span className="muted">{BOARD_LABEL[l.from]} → {BOARD_LABEL[l.to]}</span></>
+              ? <><SwapIcon /> {l.qty > 1 ? `${l.qty}× ` : ''}{l.name} <span className="muted">{BOARD_LABEL[l.from]} → {BOARD_LABEL[l.to]}</span></>
               : <>{l.kind === 'add' ? '+' : '−'}{l.qty} {l.name}<span className="muted">{boardSuffix(l.board)}</span></>}
           </li>
         ))}
@@ -112,7 +113,7 @@ function Snapshots({ deck, snaps, onCompare }: { deck: Deck; snaps: ReturnType<t
                   ) : (
                     <button type="button" className="link-btn snapshot-name" title="Rename" onClick={() => setRenaming({ id: s.id, name: s.name })}>{s.name}</button>
                   )}
-                  <span className="muted small">{when(s.createdAt)} · {boardCount(asDeck, 'main')} card{boardCount(asDeck, 'main') === 1 ? '' : 's'} · {formatUSD(boardPrice(asDeck, 'main'))} at the time{commanderName(s) ? ` · ♛ ${commanderName(s)}` : ''}</span>
+                  <span className="muted small">{when(s.createdAt)} · {boardCount(asDeck, 'main')} card{boardCount(asDeck, 'main') === 1 ? '' : 's'} · {formatUSD(boardPrice(asDeck, 'main'))} at the time{commanderName(s) && <> · <CrownIcon /> {commanderName(s)}</>}</span>
                 </div>
                 <div className="snapshot-actions">
                   {confirm?.id === s.id ? (
@@ -128,7 +129,7 @@ function Snapshots({ deck, snaps, onCompare }: { deck: Deck; snaps: ReturnType<t
                     <>
                       <button className="btn btn-sm" onClick={() => onCompare(s.id)}>Compare</button>
                       <button className="btn btn-sm" onClick={() => setConfirm({ id: s.id, action: 'restore' })}>Restore</button>
-                      <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirm({ id: s.id, action: 'delete' })} aria-label={`Delete ${s.name}`}>🗑</button>
+                      <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirm({ id: s.id, action: 'delete' })} aria-label={`Delete ${s.name}`}><TrashIcon /></button>
                     </>
                   )}
                 </div>
@@ -205,7 +206,7 @@ export function CompareModal({ deck, initial, onClose }: { deck: Deck; initial?:
       <div className="compare-pickers">
         <span className="compare-side-tag a">A</span>
         <SidePicker value={aT} onChange={setA} snaps={snaps} others={others} label="Deck A" />
-        <button type="button" className="icon-btn" title="Swap A and B" aria-label="Swap A and B" onClick={() => { setA(bT); setB(aT); }}>⇄</button>
+        <button type="button" className="icon-btn" title="Swap A and B" aria-label="Swap A and B" onClick={() => { setA(bT); setB(aT); }}><SwapIcon /></button>
         <span className="compare-side-tag b">B</span>
         <SidePicker value={bT} onChange={setB} snaps={snaps} others={others} label="Deck B" />
       </div>
@@ -274,7 +275,7 @@ function CompareSection({ title, rows, side, onOpen, collapsed }: {
   return (
     <section className={`compare-section compare-${side}`}>
       <button type="button" className="compare-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="chev">{open ? '▾' : '▸'}</span> {title} <span className="tab-count">{rows.length}{(side === 'a' || side === 'b') && rows.length ? ` · ${copies} cop${copies === 1 ? 'y' : 'ies'}` : ''}</span>
+        <span className="chev">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span> {title} <span className="tab-count">{rows.length}{(side === 'a' || side === 'b') && rows.length ? ` · ${copies} cop${copies === 1 ? 'y' : 'ies'}` : ''}</span>
       </button>
       {open && (rows.length === 0 ? <p className="muted small">None.</p> : (
         <ul className="compare-rows">

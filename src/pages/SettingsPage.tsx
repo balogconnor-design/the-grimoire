@@ -11,6 +11,7 @@ import { notificationsT, setSettings, useSettings, type Settings } from '../lib/
 import { UpdateInstall } from '../components/UpdateInstall';
 import { LifeNumberStyle } from '../components/LifeNumberStyle';
 import { COLOR_LABELS, contrastChecks, resolveTheme, THEME_PRESETS, type ThemeColors } from '../lib/themes';
+import { BellIcon, CheckIcon, MenuIcon, WarnIcon } from '../components/icons';
 
 /**
  * Settings, Grimoire-wide. Everything here reads and writes the one settings record in the store
@@ -97,9 +98,9 @@ function Appearance() {
 
       <div className={`contrast-report ${failing.length ? 'warn' : ''}`} role="status">
         {failing.length ? (
-          <p><b>⚠ Some text may be hard to read.</b> These fall below the WCAG AA contrast of 4.5:1:</p>
+          <p><b><WarnIcon /> Some text may be hard to read.</b> These fall below the WCAG AA contrast of 4.5:1:</p>
         ) : (
-          <p className="muted small">✓ Every text color meets WCAG AA contrast (4.5:1).</p>
+          <p className="muted small"><CheckIcon /> Every text color meets WCAG AA contrast (4.5:1).</p>
         )}
         {failing.length > 0 && (
           <ul className="small">
@@ -130,7 +131,7 @@ function Decks() {
       </label>
       <Toggle checked={settings.deckColumns !== false} onChange={(on) => setSettings({ deckColumns: on })}
         label="Columns in wide deck lists"
-        help="In List view, a wide deck list lays its groups out in 2 to 4 columns (more on wider screens). The ▥ button on the deck page switches it for that visit." />
+        help="In List view, a wide deck list lays its groups out in 2 to 4 columns (more on wider screens). The columns button on the deck page switches it for that visit." />
     </>
   );
 }
@@ -180,7 +181,7 @@ function LifeTracker() {
         </select>
       </label>
       <div className="settings-row settings-block">
-        <span><b>Life numbers</b><span className="muted small settings-help">Typeface and color of the life totals. Also in a game: ☰ → Life numbers…</span></span>
+        <span><b>Life numbers</b><span className="muted small settings-help">Typeface and color of the life totals. Also in a game: <MenuIcon /> → Life numbers…</span></span>
         <LifeNumberStyle />
       </div>
     </>
@@ -223,7 +224,7 @@ function Notifications() {
     setMsg('Checking your watchlist and collection alerts…');
     try {
       const n = await runAlertCheck({ force: true });
-      setMsg(n ? `${n} new notification${n === 1 ? '' : 's'}. Open 🔔 to see them.` : 'Checked. Nothing new.');
+      setMsg(n ? `${n} new notification${n === 1 ? '' : 's'}. Open notifications to see them.` : 'Checked. Nothing new.');
     } catch {
       setMsg("Couldn't reach Scryfall. Try again when you're online.");
     } finally {
@@ -285,10 +286,10 @@ function Updates() {
     <>
       <label className="settings-row settings-toggle">
         <input type="checkbox" checked={settings.checkUpdates !== false} onChange={(e) => setSettings({ checkUpdates: e.target.checked })} />
-        <span><b>Check for new versions</b><span className="muted small settings-help">Once a day, the app asks GitHub for the latest release and tells you in 🔔 when there's a newer one.</span></span>
+        <span><b>Check for new versions</b><span className="muted small settings-help">Once a day, the app asks GitHub for the latest release and tells you in <BellIcon /> when there's a newer one.</span></span>
       </label>
       <div className="settings-row">
-        <span><b>Version {__APP_VERSION__}</b><span className="muted small settings-help">Updates install over this app from here or from 🔔. Your data stays{isPortable() ? ' in the data folder' : ''}.</span></span>
+        <span><b>Version {__APP_VERSION__}</b><span className="muted small settings-help">Updates install over this app from here or from <BellIcon />. Your data stays{isPortable() ? ' in the data folder' : ''}.</span></span>
         <button className="btn btn-sm" onClick={() => void check()}>Check now</button>
       </div>
       {msg && <p className="small" role="status">{msg}</p>}

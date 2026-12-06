@@ -11,6 +11,7 @@ import { cardImage, formatUSD, isBasicLand } from '../lib/rules';
 import { decksT } from '../lib/store';
 import { usePool } from '../lib/hooks';
 import { nameKey } from '../lib/ownership';
+import { BackIcon } from './icons';
 
 type Tab = 'search' | 'paste' | 'scan' | 'deck';
 
@@ -73,7 +74,7 @@ function SearchAdd() {
       <div className="ie-body">
         <ItemForm draft={draft} onChange={setDraft} />
         <div className="ie-actions">
-          <button className="btn btn-ghost" onClick={() => setDraft(null)}>← Back to results</button>
+          <button className="btn btn-ghost" onClick={() => setDraft(null)}><BackIcon /> Back to results</button>
           <button className="btn btn-primary" onClick={add}>+ Add to collection</button>
         </div>
       </div>
@@ -247,7 +248,7 @@ function DeckAdd({ onDone, fixedDeckId }: { onDone: () => void; fixedDeckId?: st
           </ul>
         </>
       ) : (
-        <div className="empty">{onlyMissing ? 'You already own every card in this deck. 🎉' : 'This deck has no cards to add.'}</div>
+        <div className="empty">{onlyMissing ? 'You already own every card in this deck.' : 'This deck has no cards to add.'}</div>
       )}
       <DefaultsRow value={defaults} onChange={setDefaults} />
       <div className="ie-actions">

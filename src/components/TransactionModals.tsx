@@ -15,6 +15,7 @@ import {
 import { searchCards } from '../lib/scryfall';
 import { cardImage, formatUSD, uid } from '../lib/rules';
 import { LabeledTable } from './LabeledTable';
+import { CloseIcon } from './icons';
 
 const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) && n >= 0 ? n : 0; };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -255,7 +256,7 @@ export function TradeModal({ itemIds = [], onClose, onDone }: { itemIds?: string
                     onChange={(e) => setGive(give.map((x) => (x.id === g.id ? { ...x, qty: Math.max(1, Math.min(l.qty, parseInt(e.target.value, 10) || 1)) } : x)))} />
                   <input className="input input-sm price-input" type="number" min={0} step="0.01" value={g.value} aria-label="Value each"
                     onChange={(e) => setGive(give.map((x) => (x.id === g.id ? { ...x, value: e.target.value } : x)))} />
-                  <button className="icon-btn sm danger" aria-label="Remove" onClick={() => setGive(give.filter((x) => x.id !== g.id))}>✕</button>
+                  <button className="icon-btn sm danger" aria-label="Remove" onClick={() => setGive(give.filter((x) => x.id !== g.id))}><CloseIcon /></button>
                 </div>
               );
             })}
@@ -286,7 +287,7 @@ export function TradeModal({ itemIds = [], onClose, onDone }: { itemIds?: string
                 </div>
                 <input className="input input-sm qty-input" type="number" min={1} value={g.qty} aria-label="Copies" onChange={(e) => patchGet(g.key, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })} />
                 <input className="input input-sm price-input" type="number" min={0} step="0.01" value={g.value} aria-label="Value each" onChange={(e) => patchGet(g.key, { value: e.target.value })} />
-                <button className="icon-btn sm danger" aria-label="Remove" onClick={() => setGet(get.filter((x) => x.key !== g.key))}>✕</button>
+                <button className="icon-btn sm danger" aria-label="Remove" onClick={() => setGet(get.filter((x) => x.key !== g.key))}><CloseIcon /></button>
               </div>
             ))}
             <form className="search-row" onSubmit={search}>

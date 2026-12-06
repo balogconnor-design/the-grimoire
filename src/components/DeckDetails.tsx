@@ -24,6 +24,7 @@ import { collectionT, useSettings } from '../lib/store';
 import { navigate } from '../lib/router';
 import { isScryfallTagLabel, SCRYFALL_TAGS, useAllScryfallTags, useScryfallTags, useScryfallTagStatus, useScryfallTagVisibility } from '../lib/scryfallTags';
 import { atLeast, oddsGroups, SEEN_MAX, SEEN_MIN, turnHint, type OddsGroup } from '../lib/drawOdds';
+import { CheckIcon, SubItemIcon, RefreshIcon, WarnIcon, CloseIcon } from './icons';
 
 interface Props {
   deck: Deck;
@@ -81,7 +82,7 @@ export function DeckDetails({ deck, validation, filter, setFilter, mode = 'expan
         <h2>Metrics</h2>
         <span className="panel-head-tools">
           <span className={`legal-badge ${validation.legal ? 'ok' : 'bad'}`}>
-            {validation.legal ? '✓ Legal' : '⚠ Not legal yet'}
+            {validation.legal ? <><CheckIcon /> Legal</> : <><WarnIcon /> Not legal yet</>}
           </span>
           {onMode && !collapsed && (
             <button type="button" className="icon-btn sm search-mode-btn" onClick={() => onMode('collapsed')} title="Collapse Metrics to a one-line summary" aria-label="Collapse Metrics"><Chevron dir="up" /></button>
@@ -111,7 +112,7 @@ export function DeckDetails({ deck, validation, filter, setFilter, mode = 'expan
         <ul className="requirements">
           {validation.requirements.map((r) => (
             <li key={r.label} className={r.ok ? 'req-ok' : 'req-bad'}>
-              <span className="req-icon" aria-hidden>{r.ok ? '✓' : '✕'}</span>
+              <span className="req-icon" aria-hidden>{r.ok ? <CheckIcon /> : <CloseIcon />}</span>
               <div>
                 <div>{r.label}</div>
                 {r.detail && <div className="muted small req-detail">{r.detail}</div>}
@@ -126,7 +127,7 @@ export function DeckDetails({ deck, validation, filter, setFilter, mode = 'expan
       {fmt.hasCommander && <EdhrecPanel deck={deck} />}
 
       <Collapsible title="Price" defaultOpen={false} closedMeta={<b className="meta-strong">{formatUSD(boardPrice(deck, 'main', skips))}</b>}
-        right={<button className="link-btn small" onClick={doRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : '↻ Refresh'}</button>}>
+        right={<button className="link-btn small" onClick={doRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : <><RefreshIcon /> Refresh</>}</button>}>
         <div className="price-total">{formatUSD(boardPrice(deck, 'main', skips))}</div>
         <div className="muted small">
           Main deck (TCGplayer market) · Sideboard {formatUSD(boardPrice(deck, 'side', skips))} · Maybe {formatUSD(boardPrice(deck, 'maybe'))}
@@ -195,7 +196,7 @@ function CollectionSection({ deck }: { deck: Deck }) {
       right={<button className="link-btn small" onClick={() => navigate('/collection/buy')}>Buy list →</button>}>
       <div className="own-headline">
         <span className={`own-dot ${cov.complete ? 'full' : cov.covered ? 'part' : 'none'}`} aria-hidden />
-        <b>{cov.covered}/{cov.totalNeed}</b> owned {cov.complete ? '· ready to build ✓' : `· ${cov.missing} missing`}
+        <b>{cov.covered}/{cov.totalNeed}</b> owned {cov.complete ? <>· ready to build <CheckIcon /></> : `· ${cov.missing} missing`}
       </div>
       <div className="progress" role="progressbar" aria-valuenow={cov.covered} aria-valuemax={cov.totalNeed}>
         <div className="progress-fill own-fill" style={{ width: `${pct}%` }} />
@@ -619,7 +620,7 @@ function DrawOdds({ deck, filter, setFilter }: ChartProps) {
         ? { ...filter, type: active ? undefined : 'Land', color: active ? undefined : r.key }
         : { ...filter, text: active ? undefined : tagQuery(r.key) });
     const label = r.kind === 'tag' ? `#${r.key}`
-      : r.kind === 'color' ? <span className="odds-color">↳ <ManaSymbol symbol={r.key} size={13} /> {COLOR_NAMES[r.key]} source</span> : r.key;
+      : r.kind === 'color' ? <span className="odds-color"><SubItemIcon /> <ManaSymbol symbol={r.key} size={13} /> {COLOR_NAMES[r.key]} source</span> : r.key;
     return (
       <tr key={`${r.kind}:${r.key}`} className={`clickable ${active ? 'active' : ''} ${r.kind === 'color' ? 'odds-sub' : ''}`} onClick={toggle} tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && toggle()}
@@ -803,7 +804,7 @@ function BracketSection({ deck, filter, setFilter, onView }: ChartProps & ViewPr
       )}
       <div className="muted tiny">
         Brackets describe how a deck plays, so the cards only set the lowest bracket it fits. Bracket 1 vs 2 and 4 vs 5 depend on intent.
-        {' '}Rules as of Wizards’ February 9, 2026 update. Game Changer flags come from Scryfall (↻ Refresh prices updates them); extra turns and land denial use Scryfall tags.
+        {' '}Rules as of Wizards’ February 9, 2026 update. Game Changer flags come from Scryfall (Refresh prices updates them); extra turns and land denial use Scryfall tags.
         {' '}{saved ? 'Combos come from your last Commander Spellbook check (Combos panel).' : 'Combos count once you run Check combos in the Combos panel.'}
       </div>
     </Collapsible>

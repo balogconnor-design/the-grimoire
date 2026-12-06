@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Board, Card, Deck } from '../types';
 import {
@@ -16,14 +17,15 @@ import { AddToCollectionModal } from './CollectionModals';
 import { SCOPE_META, type TagScope } from './TagEditor';
 import { Chevron } from './SearchPanel';
 import { useToast } from './Toast';
+import { ToLeftIcon, ToRightIcon, ChevronLeftIcon, ChevronRightIcon, GridIcon, ListIcon, DetailsIcon, PinIcon as LucidePin, CardViewIcon, CloseIcon } from './icons';
 
 /** How the pinned cards are shown: one at a time, or all of them as tiles or rows. */
 type PinView = 'card' | 'grid' | 'list' | 'details';
-const PIN_VIEWS: { value: PinView; label: string; icon: string; title: string }[] = [
-  { value: 'card', label: 'Card', icon: '▢', title: 'One card at a time, with everything the card window shows' },
-  { value: 'grid', label: 'Grid', icon: '▦', title: 'Card pictures, the size of the search results' },
-  { value: 'list', label: 'List', icon: '☰', title: 'Compact rows (picture on hover)' },
-  { value: 'details', label: 'Details', icon: '▤', title: 'Rows with rules text and tags' },
+const PIN_VIEWS: { value: PinView; label: string; icon: ReactNode; title: string }[] = [
+  { value: 'card', label: 'Card', icon: <CardViewIcon />, title: 'One card at a time, with everything the card window shows' },
+  { value: 'grid', label: 'Grid', icon: <GridIcon />, title: 'Card pictures, the size of the search results' },
+  { value: 'list', label: 'List', icon: <ListIcon />, title: 'Compact rows (picture on hover)' },
+  { value: 'details', label: 'Details', icon: <DetailsIcon />, title: 'Rows with rules text and tags' },
 ];
 const PIN_SORTS: { value: PinSort; label: string }[] = [{ value: 'added', label: 'Order pinned' }, ...SORT_OPTIONS];
 
@@ -45,12 +47,7 @@ const BOARD_NAME: Record<Board, { full: string; short: string }> = {
 
 /** A small pushpin, filled when the panel is pinned. */
 function PinIcon({ on }: { on: boolean }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 17v5" />
-      <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
-    </svg>
-  );
+  return <LucidePin className={on ? 'ico-fill' : undefined} />;
 }
 
 /** Drag and drop onto the panel (or its rail): pins the card. Deck rows and search results both work. */
@@ -114,7 +111,7 @@ export function ViewPanel({ deck, board = 'main', side = 'left', onSwitchSide }:
   const sideBtn = onSwitchSide && (
     <button type="button" className="icon-btn sm view-tool-btn view-side-btn" onClick={onSwitchSide}
       title={side === 'left' ? 'Move the view panel to the right column, under Metrics' : 'Move the view panel to the left column, under Card Search'}
-      aria-label={side === 'left' ? 'Move the view panel to the right column' : 'Move the view panel to the left column'}>{side === 'left' ? '⇥' : '⇤'}</button>
+      aria-label={side === 'left' ? 'Move the view panel to the right column' : 'Move the view panel to the left column'}>{side === 'left' ? <ToRightIcon /> : <ToLeftIcon />}</button>
   );
   const { items, pinned, focus, mode } = useViewPanel();
   const drop = useDropToPin(deck);
@@ -242,7 +239,7 @@ export function ViewPanel({ deck, board = 'main', side = 'left', onSwitchSide }:
               <button type="button" className="icon-btn sm view-tool-btn" onClick={() => setViewMode('hidden')} title="Hide the view panel for more room" aria-label="Hide the view panel"><Chevron dir="left" /></button>
             </>
           )}
-          <button type="button" className="icon-btn sm view-tool-btn" onClick={closeView} aria-label="Close the view panel" title={pinned ? 'Close (removes every pinned card)' : 'Close'}>✕</button>
+          <button type="button" className="icon-btn sm view-tool-btn" onClick={closeView} aria-label="Close the view panel" title={pinned ? 'Close (removes every pinned card)' : 'Close'}><CloseIcon /></button>
         </span>
       </div>
 
@@ -263,11 +260,11 @@ export function ViewPanel({ deck, board = 'main', side = 'left', onSwitchSide }:
       )}
       {!collapsed && pinned && view === 'card' && current && (
             <div className="pin-step">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(-1)} disabled={sorted.length < 2} aria-label="Previous pinned card" title="Previous (←)">‹</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(-1)} disabled={sorted.length < 2} aria-label="Previous pinned card" title="Previous (←)"><ChevronLeftIcon /></button>
               <span className="muted small">{index + 1} of {sorted.length}</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(1)} disabled={sorted.length < 2} aria-label="Next pinned card" title="Next (→)">›</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(1)} disabled={sorted.length < 2} aria-label="Next pinned card" title="Next (→)"><ChevronRightIcon /></button>
               <button type="button" className="btn btn-ghost btn-sm pin-remove" onClick={() => removeCard(current.card.name)}
-                aria-label={`Remove ${current.card.name} from the view panel`} title="Remove this card from the view panel">✕ Remove</button>
+                aria-label={`Remove ${current.card.name} from the view panel`} title="Remove this card from the view panel"><CloseIcon /> Remove</button>
             </div>
       )}
       </div>

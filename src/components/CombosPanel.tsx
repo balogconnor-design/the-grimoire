@@ -10,6 +10,7 @@ import { CardLink } from './CardLink';
 import { CardModal } from './CardModal';
 import { Collapsible, SubCollapsible } from './Collapsible';
 import { useToast } from './Toast';
+import { ExternalIcon } from './icons';
 
 const ALMOST_SHOWN = 8;
 const PRODUCES_SHOWN = 3;
@@ -83,7 +84,7 @@ export function CombosPanel({ deck }: { deck: Deck }) {
           {c.mana && <div><b>Mana:</b> {c.mana}</div>}
           {c.prerequisites && <div className="combo-pre"><b>Setup:</b> {c.prerequisites}</div>}
           {c.steps && <ol>{c.steps.split('\n').filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}</ol>}
-          <a href={comboUrl(c.id)} target="_blank" rel="noreferrer">View on Commander Spellbook ↗</a>
+          <a href={comboUrl(c.id)} target="_blank" rel="noreferrer">View on Commander Spellbook <ExternalIcon /></a>
         </details>
       </div>
     </li>
