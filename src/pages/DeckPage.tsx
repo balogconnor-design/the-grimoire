@@ -1,6 +1,19 @@
 import { ViewPanel } from '../components/ViewPanel';
 import { hostViewPanel, useViewPanel } from '../lib/viewPanel';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+
+/** Whether a CSS media query matches, kept up to date as the window resizes. */
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia?.(query);
+      m?.addEventListener('change', onChange);
+      return () => m?.removeEventListener('change', onChange);
+    },
+    () => !!window.matchMedia?.(query).matches,
+    () => false,
+  );
+}
 import { useWheelHandoff } from '../lib/wheelHandoff';
 import type { Board, DeckFilter } from '../types';
 import { useDeck, updateDeck, deleteDeck } from '../lib/store';
@@ -68,8 +81,12 @@ export function DeckPage({ id }: { id: string }) {
     setFindCommander(true);
   };
   const view = useViewPanel();
-  // The view panel takes room in the column only while it has cards and isn't hidden.
-  const hasView = view.items.length > 0 && view.mode !== 'hidden';
+  // Wide screens with Metrics collapsed: the view panel moves under Metrics, into the room it leaves,
+  // and Card Search gets its whole column back.
+  const wide = useMediaQuery('(min-width: 1401px)');
+  const viewDocked = wide && metricsMode === 'collapsed';
+  // The view panel takes room in the search column only while it has cards, isn't hidden and isn't docked.
+  const hasView = view.items.length > 0 && view.mode !== 'hidden' && !viewDocked;
   useEffect(() => hostViewPanel(), []);
   // Firefox: wheel over Card Search moves the page once Card Search can't scroll further (mid-size screens).
   const searchColRef = useRef<HTMLDivElement>(null);
@@ -179,7 +196,7 @@ export function DeckPage({ id }: { id: string }) {
         ))}
       </nav>
 
-      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} view-${view.mode}`}>
+      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} ${viewDocked ? 'view-docked' : ''} view-${view.mode}`}>
         <div className="col col-search" ref={searchColRef}>
           {searchHidden ? (
             <button type="button" className="search-rail" onClick={() => setSearchMode('collapsed')} title="Show Card Search" aria-label="Show Card Search">
@@ -187,7 +204,7 @@ export function DeckPage({ id }: { id: string }) {
             </button>
           ) : <SearchPanel deck={deck} board={board} mode={searchMode} onMode={setSearchMode}
             findCommanderRequest={findCommander} onFindCommanderDone={() => setFindCommander(false)} />}
-          <ViewPanel deck={deck} board={board} />
+          {!viewDocked && <ViewPanel deck={deck} board={board} />}
         </div>
         <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander} /></div>
         <div className="col col-details">
@@ -197,6 +214,7 @@ export function DeckPage({ id }: { id: string }) {
               <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Legal' : 'Not legal yet'} />
             </button>
           ) : <DeckDetails deck={deck} validation={validation} filter={filter} setFilter={setFilterAndShow} mode={metricsMode} onMode={setMetricsMode} />}
+          {viewDocked && <ViewPanel deck={deck} board={board} />}
         </div>
       </div>
 
