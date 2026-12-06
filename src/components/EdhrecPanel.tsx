@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Card, Deck, DeckEntry } from '../types';
 import { addCard } from '../lib/actions';
 import { getNamed } from '../lib/scryfall';
-import { commanderEntry, isLand } from '../lib/rules';
+import { cardPrice, commanderEntry, formatUSD, isLand } from '../lib/rules';
 import { setSettings, useSettings } from '../lib/store';
 import {
   edhrecCommanderUrl, ensureSalt, getCommanderData, loadSuggestionCards, suggestionCard, useSalt, useSaltStatus,
@@ -201,18 +201,22 @@ function Suggestions({ deck, onView }: { deck: Deck; onView: (v: Viewing) => voi
               <span className="muted small">{data.decks.toLocaleString()} decks</span>
             </div>
             {missing.length === 0 ? <div className="muted small">You already run every card EDHREC lists.</div> : (
+              // Scrolls in its own box, so "Show all" doesn't push the rest of Metrics far down.
+              <div className="edhrec-scroll">
               <table className="color-table edhrec-table">
                 <thead>
                   <tr>
                     <th>Card you don’t run</th>
                     <th title="Share of this commander's decks that play it">Decks</th>
                     <th title="How much more often this commander's decks play it than other decks that could">Synergy</th>
+                    <th title="TCGplayer market price (from Scryfall)">Price</th>
                     <th aria-label="Add" />
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((s) => {
                     const card = suggestionCard(s.name);
+                    const price = card ? cardPrice(card) : null;
                     return (
                       <tr key={s.name} className="clickable" onClick={() => view(s)} {...hoverArtProps(card)}>
                         <td>
@@ -220,6 +224,7 @@ function Suggestions({ deck, onView }: { deck: Deck; onView: (v: Viewing) => voi
                         </td>
                         <td>{pct(s.inclusion)}</td>
                         <td className={s.synergy <= 0 ? 'muted' : ''}>{signedPct(s.synergy)}</td>
+                        <td>{card ? <span className="edhrec-price">{formatUSD(price)}</span> : <span className="muted" title="Loading price">…</span>}</td>
                         <td>
                           <button className="mini-btn" disabled={adding === s.name} onClick={(e) => { e.stopPropagation(); void add(s); }}
                             title={`Add ${s.name} to the main deck`} aria-label={`Add ${s.name} to main deck`}>+</button>
@@ -229,6 +234,7 @@ function Suggestions({ deck, onView }: { deck: Deck; onView: (v: Viewing) => voi
                   })}
                 </tbody>
               </table>
+              </div>
             )}
             {missing.length > SHOWN && (
               <button className="link-btn small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${missing.length}`}</button>

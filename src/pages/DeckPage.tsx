@@ -11,7 +11,7 @@ import { useAllDeckTags, usePriceSkips } from '../lib/hooks';
 import { FavStar, TagEditor } from '../components/TagEditor';
 import { SearchPanel, type SearchMode } from '../components/SearchPanel';
 import { DeckList } from '../components/DeckList';
-import { DeckDetails } from '../components/DeckDetails';
+import { DeckDetails, type MetricsMode } from '../components/DeckDetails';
 import { ImportExportModal } from '../components/ImportExportModal';
 import { ColorPips } from '../components/Mana';
 import { navigate } from '../lib/router';
@@ -49,6 +49,24 @@ export function DeckPage({ id }: { id: string }) {
     try { localStorage.setItem('grimoire.searchMode', m); localStorage.removeItem('grimoire.searchHidden'); } catch { /* session only */ }
   };
   const searchHidden = searchMode === 'hidden';
+  // Metrics folds the same way: collapsed to a summary line, or hidden behind a slim rail.
+  const [metricsMode, setMetricsModeState] = useState<MetricsMode>(() => {
+    try {
+      const m = localStorage.getItem('grimoire.metricsMode');
+      return m === 'collapsed' || m === 'hidden' ? m : 'expanded';
+    } catch { return 'expanded'; }
+  });
+  const setMetricsMode = (m: MetricsMode) => {
+    setMetricsModeState(m);
+    try { localStorage.setItem('grimoire.metricsMode', m); } catch { /* session only */ }
+  };
+  // Click on the empty commander banner: show Card Search (expanded, or the Search tab on phones) and run "Find a commander".
+  const [findCommander, setFindCommander] = useState(false);
+  const requestFindCommander = () => {
+    if (searchMode !== 'expanded') setSearchMode('expanded');
+    setMobileTab('search');
+    setFindCommander(true);
+  };
   const view = useViewPanel();
   // The view panel takes room in the column only while it has cards and isn't hidden.
   const hasView = view.items.length > 0 && view.mode !== 'hidden';
@@ -161,17 +179,25 @@ export function DeckPage({ id }: { id: string }) {
         ))}
       </nav>
 
-      <div className={`deck-workspace show-${mobileTab} search-${searchMode} ${hasView ? 'has-view' : ''} view-${view.mode}`}>
+      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} view-${view.mode}`}>
         <div className="col col-search" ref={searchColRef}>
           {searchHidden ? (
             <button type="button" className="search-rail" onClick={() => setSearchMode('collapsed')} title="Show Card Search" aria-label="Show Card Search">
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4l4 4-4 4" /></svg><span className="search-rail-label">Card Search</span>
             </button>
-          ) : <SearchPanel deck={deck} board={board} mode={searchMode} onMode={setSearchMode} />}
+          ) : <SearchPanel deck={deck} board={board} mode={searchMode} onMode={setSearchMode}
+            findCommanderRequest={findCommander} onFindCommanderDone={() => setFindCommander(false)} />}
           <ViewPanel deck={deck} board={board} />
         </div>
-        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} /></div>
-        <div className="col col-details"><DeckDetails deck={deck} validation={validation} filter={filter} setFilter={setFilterAndShow} /></div>
+        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander} /></div>
+        <div className="col col-details">
+          {metricsMode === 'hidden' ? (
+            <button type="button" className="search-rail metrics-rail" onClick={() => setMetricsMode('collapsed')} title="Show Metrics" aria-label="Show Metrics">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4l-4 4 4 4" /></svg><span className="search-rail-label">Metrics</span>
+              <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Legal' : 'Not legal yet'} />
+            </button>
+          ) : <DeckDetails deck={deck} validation={validation} filter={filter} setFilter={setFilterAndShow} mode={metricsMode} onMode={setMetricsMode} />}
+        </div>
       </div>
 
       {history && <DeckHistoryModal deck={deck} onClose={() => setHistory(false)} onCompare={(snapId) => { setHistory(false); setCompare({ initial: `snap:${snapId}` }); }} />}

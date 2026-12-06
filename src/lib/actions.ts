@@ -2,7 +2,7 @@ import type { Board, Card, Deck, DeckEntry } from '../types';
 import { getFormat } from './formats';
 import { getCollection, getNamed } from './scryfall';
 import { lookupLines } from './cardLookup';
-import { BASIC_FOR_COLOR, canBeCommander, copyLimit, uid } from './rules';
+import { BASIC_FOR_COLOR, canBeCommander, commanderEntry, copyLimit, uid } from './rules';
 import { collectionT, decksT, deleteDeck, getDeck, globalTagsT, saveDeck, updateDeck } from './store';
 import { writeSnapshot } from './collection';
 import { categoryMeaning, splitListMarkup } from './listMarkup';
@@ -12,11 +12,23 @@ export function newDeck(name: string, format: string): Deck {
   return { id: uid(), name, format, status: 'in-progress', entries: [], createdAt: now, updatedAt: now };
 }
 
+// ---------- Commander pick ----------
+// After "Find a commander" (or a click on the empty commander banner), the next card added (to any board)
+// becomes the commander, in the main deck. Any other search, or leaving the deck, cancels it.
+const commanderPicks = new Set<string>();
+export const armCommanderPick = (deckId: string) => { commanderPicks.add(deckId); };
+export const disarmCommanderPick = (deckId: string) => { commanderPicks.delete(deckId); };
+export const isCommanderPickArmed = (deckId: string) => commanderPicks.has(deckId);
+
 /** Add qty copies of card to a board. Returns a user-facing message. */
 export function addCard(deckId: string, card: Card, qty = 1, board: Board = 'main'): string {
   const deck = getDeck(deckId);
   if (!deck) return '';
   const fmt = getFormat(deck.format);
+  if (commanderPicks.has(deckId)) {
+    commanderPicks.delete(deckId);
+    if (fmt.hasCommander && !commanderEntry(deck) && canBeCommander(card, fmt)) return setCommander(deckId, card);
+  }
   const sameName = deck.entries.filter((e) => e.board === board && e.card.name === card.name);
   const have = sameName.reduce((n, e) => n + e.qty, 0);
   const limit = board === 'main' ? copyLimit(card, fmt) : Infinity;
