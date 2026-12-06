@@ -8,6 +8,7 @@ import { addCard, cardTagSuggestions, setCardTagsInDeck, setDeckTags, setGlobalT
 import { addItems, setCollectionTagsForCard, updateItem } from '../lib/collection';
 import { useAllCardTags, useAllCollectionTags, useAllDeckTags, useAllGlobalTags, useGlobalTags, useLotsFor } from '../lib/hooks';
 import { cardImage } from '../lib/rules';
+import { ChevronDownIcon, ChevronRightIcon } from './icons';
 
 /** Where the tag panel was opened from — decides which scope leads and what's suggested. */
 export type TagContext =
@@ -185,7 +186,7 @@ function Section({ title, lead, defaultOpen, aside, children }: { title: string;
     <section className={`tag-section ${lead ? 'lead' : ''}`}>
       <div className="tag-section-head">
         <button type="button" className="tag-section-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <span className="caret">{open ? '▾' : '▸'}</span><h3>{title}</h3>
+          <span className="caret">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span><h3>{title}</h3>
         </button>
         {aside}
       </div>

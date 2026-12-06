@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { isPortable } from '../lib/device';
 import { navigate } from '../lib/router';
+import { BackIcon, BellIcon } from '../components/icons';
 
 const ISSUES = 'https://github.com/balogconnor-design/the-grimoire/issues/new/choose';
 const SOURCE = 'https://github.com/balogconnor-design/the-grimoire';
@@ -41,7 +42,7 @@ export function HelpPage() {
       {portable && (
         <Section title="Updates">
           <p>
-            Once a day the app asks GitHub whether a newer version is out and tells you in 🔔. Click the notice (or{' '}
+            Once a day the app asks GitHub whether a newer version is out and tells you in <BellIcon />. Click the notice (or{' '}
             <b>Settings → Updates → Check now</b>) to download and install it. The new version replaces the app next to{' '}
             <b>The Grimoire.exe</b>; the <b>data</b> folder stays as it is.
           </p>
@@ -101,7 +102,7 @@ export function HelpPage() {
         </p>
       </Section>
 
-      <p><button className="btn" onClick={() => navigate('/')}>← Back to the app</button></p>
+      <p><button className="btn" onClick={() => navigate('/')}><BackIcon /> Back to the app</button></p>
     </div>
   );
 }

@@ -492,10 +492,10 @@ test('deck search: popular staples, greyed in-deck cards, list and details views
   const tab = (name: string) => page.locator('.board-tabs .tab', { hasText: name });
 
   // Popular staples: nonland cards, most played first, within the format.
-  await search.getByRole('button', { name: '★ Popular staples' }).click();
+  await search.getByRole('button', { name: 'Popular staples' }).click();
   await expect(search.locator('.result-card').first()).toContainText('Sol Ring');
   expect(sent.at(-1)).toEqual({ q: '-t:land f:commander', order: 'edhrec' });
-  await search.getByRole('button', { name: '★ Popular lands' }).click();
+  await search.getByRole('button', { name: 'Popular lands' }).click();
   await expect.poll(() => sent.at(-1)?.q).toBe('t:land -t:basic f:commander');
 
   // Adding a card greys it out in the results instead of hiding it.
@@ -523,7 +523,7 @@ test('deck search: popular staples, greyed in-deck cards, list and details views
   await search.getByRole('radio', { name: 'Details' }).click();
   await expect(search.locator('.result-row.details').first()).toContainText('{T}: Add {C}{C}.');
   await page.reload();
-  await search.getByRole('button', { name: '★ Popular staples' }).click();
+  await search.getByRole('button', { name: 'Popular staples' }).click();
   await expect(search.locator('.result-row.details').first()).toBeVisible();
 
   // Advanced search: Tags at the top; pick tags, match any or none; no "Your cards" section.
@@ -643,7 +643,7 @@ test('view panel: right-click to pin, drag a copy from it, Pin button, arrow key
   await expect(modal).toContainText('2 of 2');
   await page.keyboard.press('ArrowRight'); // wraps around
   await expect(modal).toContainText('1 of 2');
-  await modal.getByRole('button', { name: '📌 Pin to view panel' }).click();
+  await modal.getByRole('button', { name: 'Pin to view panel' }).click();
   await expect(modal).toHaveCount(0);
   await expect(view).toContainText('Sol Ring');
 
@@ -653,7 +653,7 @@ test('view panel: right-click to pin, drag a copy from it, Pin button, arrow key
   await expect(search.locator('.search-input')).toBeVisible();
   await expect(search.getByRole('button', { name: /Advanced/ })).toBeVisible();
   await expect(search.locator('.result-card').first()).toBeHidden();
-  await expect(search.getByRole('button', { name: '★ Popular staples' })).toBeHidden();
+  await expect(search.getByRole('button', { name: 'Popular staples' })).toBeHidden();
   await search.locator('.search-input').press('Enter');
   await expect(search.locator('.result-card').first()).toBeVisible();
   await expect(search.getByRole('button', { name: 'Collapse Card Search' })).toBeVisible();
@@ -794,7 +794,7 @@ test('deck list: list dividers, grid and table views, color identity grouping an
     const data = ids.map((i) => (i.name === 'Lightning Bolt' ? bolt : i.name === 'Sol Ring' ? SOL_RING : null)).filter(Boolean);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data, not_found: [] }) });
   });
-  await page.getByRole('button', { name: '⇪ Import deck' }).first().click();
+  await page.getByRole('button', { name: 'Import deck' }).first().click();
   await page.getByLabel('Decklist').fill('Deck\n1 Lightning Bolt\n1 Sol Ring');
   await page.getByRole('button', { name: 'Import deck', exact: true }).last().click();
   await expect(page).toHaveURL(/#\/deck\//);
@@ -900,7 +900,7 @@ test('#tag search and the tag browser find tagged cards', async ({ page, isMobil
   // The tag browser on the main page lists the tag and opens into its cards.
   // Closing the window steps back in history; if that lands mid-navigation the goto is aborted, so try once more.
   await page.goto('/').catch(() => page.goto('/'));
-  await page.getByRole('button', { name: '🏷 Tags', exact: true }).click();
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
   const pick = page.locator('.tag-pick', { hasText: 'ramp' });
   await expect(pick).toContainText('1');
   await pick.click();
@@ -949,7 +949,7 @@ test('global tags follow a card into searches and every deck', async ({ page, is
     await expect(page.locator('.results-meta')).toContainText('1 of your cards');
     await expect(page.locator('.result-card')).toContainText('Sol Ring');
   }
-  await page.getByRole('button', { name: '🏷 Tags', exact: true }).click();
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
   await expect(page.locator('.tag-pick.tag-global', { hasText: 'staple' })).toContainText('1');
 
   // In any deck, the card carries its global tags.
@@ -980,7 +980,7 @@ test('favorite a card from search, owned or not, and find it everywhere', async 
   // The ★ Favorites button on its own lists favorite cards, even ones you don't own.
   const main = page.locator('.global-search');
   await main.getByRole('button', { name: 'Clear' }).click();
-  await main.getByRole('button', { name: '★ Favorites' }).click();
+  await main.getByRole('button', { name: 'Favorites' }).click();
   await expect(page.locator('.results-meta')).toContainText('1 of your cards');
   await expect(page.locator('.result-card')).toContainText('Sol Ring');
 
@@ -990,7 +990,7 @@ test('favorite a card from search, owned or not, and find it everywhere', async 
   await expect(fav).toContainText('Sol Ring');
   await expect(page.locator('.favorites-tab')).toContainText('1 favorite card · 0 owned · 1 not owned');
   await fav.locator('.result-img-btn').click();
-  await expect(page.locator('.modal .card-fav-btn')).toHaveText('★ Favorite');
+  await expect(page.locator('.modal .card-fav-btn')).toHaveText('Favorite');
   await page.locator('.modal .card-fav-btn').click();
   await page.locator('.modal-close').click();
   await expect(page.locator('.favorites-tab')).toContainText('No favorite cards yet');
@@ -1074,7 +1074,7 @@ test('collection: add a whole deck with the checklist, edit quantity inline, cho
   await lot.getByRole('button', { name: 'Close' }).first().click();
   await expect(lot).toHaveCount(0);
   await expect(page.locator('.inv-table .alert-badge')).toHaveCount(1);
-  await page.getByRole('button', { name: '↻ Refresh prices' }).click();
+  await page.getByRole('button', { name: 'Refresh prices' }).click();
   await expect(page.getByText('1 new price alert')).toBeVisible();
   const bell = page.locator('.bell-btn');
   await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
@@ -1218,7 +1218,7 @@ test('life tracker: set up, tap and hold, undo and redo, resume after a reload',
   await page.getByRole('radio', { name: '3' }).first().click();
   await page.getByRole('radio', { name: '30' }).click();
   await page.getByLabel('Player name').first().fill('Ana');
-  await page.getByRole('button', { name: '🎲 Who goes first?' }).click();
+  await page.getByRole('button', { name: 'Who goes first?' }).click();
   await expect(page.locator('.life-setup-player.first .life-first-badge')).toBeVisible();
   await page.getByRole('button', { name: 'Start game' }).click();
 
@@ -1335,14 +1335,14 @@ test('life tracker: counters with the poison warning, custom counters, tokens wi
   await expect(ana.locator('.life-badge.poison.lethal')).toHaveText('10');
   await expect(ana.getByRole('button', { name: 'Ana: counters' })).toHaveText('Lore 1');
   await expect(ana.getByRole('button', { name: 'Ana: tokens' })).toHaveText('3 tokens');
-  await expect(ana).toContainText('👑 Monarch');
+  await expect(ana).toContainText('Monarch');
 
   // Bo takes the monarch from Ana.
   await page.getByRole('button', { name: 'Bo: counters' }).click();
   await page.getByRole('dialog', { name: 'Bo: tools' }).getByRole('button', { name: 'Take monarch' }).click();
   await page.getByRole('dialog', { name: 'Bo: tools' }).getByRole('button', { name: 'Close' }).click();
-  await expect(bo).toContainText('👑 Monarch');
-  await expect(ana).not.toContainText('👑 Monarch');
+  await expect(bo).toContainText('Monarch');
+  await expect(ana).not.toContainText('Monarch');
   expect(errors).toEqual([]);
 });
 
@@ -1504,7 +1504,7 @@ test('life tracker: solo game with opponents\' commanders, and counters and keyw
     await page.getByRole('button', { name: 'Add', exact: true }).click();
   }
   await expect(page.locator('.life-opponents li')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: '🎲 Who goes first?' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Who goes first?' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(page.locator('.life-panel')).toHaveCount(1);
 
@@ -1730,7 +1730,7 @@ test('mid-size screens: the wheel over Card Search moves the page once Card Sear
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data, not_found: [] }) });
   });
   await page.setViewportSize({ width: 1000, height: 600 }); // two columns: Metrics under the deck list
-  await page.getByRole('button', { name: '⇪ Import deck' }).first().click();
+  await page.getByRole('button', { name: 'Import deck' }).first().click();
   await page.getByLabel('Decklist').fill('Deck\n' + names.map((n) => `1 ${n}`).join('\n'));
   await page.getByRole('button', { name: 'Import deck', exact: true }).last().click();
   await expect(page).toHaveURL(/#\/deck\//);

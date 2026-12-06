@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { CloseIcon } from './icons';
 
 // Stack of open modals so Escape (and the phone's back button) only closes the top-most one when modals nest.
 const stack: { close: () => void }[] = [];
@@ -75,7 +76,7 @@ export function Modal({
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <button className="modal-close icon-btn" onClick={onClose} aria-label="Close">✕</button>
+        <button className="modal-close icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         {title && <h2 className="modal-title">{title}</h2>}
         {children}
       </div>

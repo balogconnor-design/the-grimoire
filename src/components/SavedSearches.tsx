@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { searchesT } from '../lib/store';
 import { uid } from '../lib/rules';
+import { CloseIcon, StarIcon } from './icons';
 
 /**
  * Favourite search terms, shared across main search, deck search, deck list filter
@@ -35,14 +36,14 @@ export function SavedSearches({ query, onApply }: { query: string; onApply: (q: 
   return (
     <div className="saved-searches" ref={ref}>
       <button type="button" className={`chip ${already ? 'chip-gold' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Saved searches">
-        {already ? '★' : '☆'} Saved{saved.length ? ` (${saved.length})` : ''}
+        <StarIcon on={!!already} /> Saved{saved.length ? ` (${saved.length})` : ''}
       </button>
       {open && (
         <div className="saved-pop" role="dialog" aria-label="Saved searches">
           {q && !already && (
             <form className="saved-save" onSubmit={save}>
               <input className="input input-sm" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this search (optional)" autoFocus />
-              <button className="btn btn-sm btn-primary" type="submit">★ Save</button>
+              <button className="btn btn-sm btn-primary" type="submit"><StarIcon /> Save</button>
               <code className="saved-q">{q}</code>
             </form>
           )}
@@ -56,7 +57,7 @@ export function SavedSearches({ query, onApply }: { query: string; onApply: (q: 
                     <span className="truncate">{s.name}</span>
                     {s.name !== s.query && <code className="truncate muted">{s.query}</code>}
                   </button>
-                  <button type="button" className="icon-btn sm danger" onClick={() => searchesT.remove(s.id)} aria-label={`Delete saved search ${s.name}`}>✕</button>
+                  <button type="button" className="icon-btn sm danger" onClick={() => searchesT.remove(s.id)} aria-label={`Delete saved search ${s.name}`}><CloseIcon /></button>
                 </li>
               ))}
             </ul>

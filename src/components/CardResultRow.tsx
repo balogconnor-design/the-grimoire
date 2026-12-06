@@ -8,12 +8,13 @@ import { ManaCost } from './Mana';
 import { hideArt, hoverArtProps } from './HoverArt';
 import { pinOnRightClick } from '../lib/viewPanel';
 import { TagList, type TagScope } from './TagEditor';
+import { CheckIcon, GridIcon, CollectionIcon, ListIcon, DetailsIcon, TagIcon, CloseIcon, StarIcon } from './icons';
 
 export type ResultView = 'grid' | 'list' | 'details';
-export const RESULT_VIEWS: { value: ResultView; label: string; icon: string }[] = [
-  { value: 'grid', label: 'Grid', icon: '▦' },
-  { value: 'list', label: 'List', icon: '☰' },
-  { value: 'details', label: 'Details', icon: '▤' },
+export const RESULT_VIEWS: { value: ResultView; label: string; icon: ReactNode }[] = [
+  { value: 'grid', label: 'Grid', icon: <GridIcon /> },
+  { value: 'list', label: 'List', icon: <ListIcon /> },
+  { value: 'details', label: 'Details', icon: <DetailsIcon /> },
 ];
 const VIEW_KEY = 'grimoire.searchView';
 export function readResultView(): ResultView {
@@ -108,18 +109,18 @@ export function CardResultRow({ card, subject, view, onOpen, onTag, onTagClick, 
         <span className="price">{formatUSD(cardPrice(card))}</span>
         <span className="row-badges">
           {badge}
-          {owned > 0 && <span className="owned-badge" title="Copies in your collection (any print)">✓ {owned}</span>}
+          {owned > 0 && <span className="owned-badge" title="Copies in your collection (any print)"><CheckIcon /> {owned}</span>}
           {view === 'details' && decks.length > 0 && <span className="decks-badge" title={decks.join('\n')}>{decks.length} deck{decks.length === 1 ? '' : 's'}</span>}
         </span>
         <span className="row-actions-inline">
           <button className={`icon-btn sm ${subject.favorite ? 'fav-on' : ''}`} aria-pressed={!!subject.favorite}
             title={subject.favorite ? 'Remove from favorites' : 'Add to favorites'}
             aria-label={subject.favorite ? `Unfavorite ${card.name}` : `Favorite ${card.name}`}
-            onClick={() => setCardFavorite(card, !subject.favorite)}>{subject.favorite ? '★' : '☆'}</button>
-          {view === 'details' && <button className="icon-btn sm" onClick={onTag} title="Tag this card" aria-label={`Tag ${card.name}`}>🏷</button>}
-          {view === 'details' && <button className="icon-btn sm" onClick={onCollect} title="Add to collection" aria-label={`Add ${card.name} to collection`}>◈+</button>}
+            onClick={() => setCardFavorite(card, !subject.favorite)}><StarIcon on={!!subject.favorite} /></button>
+          {view === 'details' && <button className="icon-btn sm" onClick={onTag} title="Tag this card" aria-label={`Tag ${card.name}`}><TagIcon /></button>}
+          {view === 'details' && <button className="icon-btn sm" onClick={onCollect} title="Add to collection" aria-label={`Add ${card.name} to collection`}><CollectionIcon /></button>}
           {addButton}
-          {onRemove && <button className="icon-btn sm danger row-remove" onClick={onRemove} title="Remove from the view panel" aria-label={`Remove ${card.name} from the view panel`}>✕</button>}
+          {onRemove && <button className="icon-btn sm danger row-remove" onClick={onRemove} title="Remove from the view panel" aria-label={`Remove ${card.name} from the view panel`}><CloseIcon /></button>}
         </span>
       </div>
     </div>

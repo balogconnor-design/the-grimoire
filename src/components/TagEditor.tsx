@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { cleanTag } from '../lib/listMarkup';
+import { CloseIcon, StarIcon } from './icons';
 
 /**
  * scryfall = automatic Scryfall tags (read-only) · global = on the card everywhere · deck = tags on a deck
@@ -50,7 +51,7 @@ export function Tag({ scope, children, onRemove, onClick, small }: {
     <span className={cls} title={meta.label}>
       {body}
       {onRemove && (
-        <button type="button" className="tag-x" onClick={(e) => { e.stopPropagation(); onRemove(); }} aria-label={`Remove ${meta.label.toLowerCase()} ${children}`}>✕</button>
+        <button type="button" className="tag-x" onClick={(e) => { e.stopPropagation(); onRemove(); }} aria-label={`Remove ${meta.label.toLowerCase()} ${children}`}><CloseIcon /></button>
       )}
     </span>
   );
@@ -142,6 +143,6 @@ export function FavStar({ on, onToggle, size = 'sm', label = 'favorite' }: { on:
       type="button" className={`fav-star ${on ? 'on' : ''} ${size}`} aria-pressed={on}
       title={on ? `Remove ${label}` : `Mark as ${label}`} aria-label={on ? `Remove ${label}` : `Mark as ${label}`}
       onClick={(e) => { e.stopPropagation(); onToggle(); }}
-    >{on ? '★' : '☆'}</button>
+    ><StarIcon on={on} /></button>
   );
 }

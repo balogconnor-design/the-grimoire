@@ -13,6 +13,7 @@ import { CardModal } from './CardModal';
 import { Collapsible } from './Collapsible';
 import { hoverArtProps } from './HoverArt';
 import { useToast } from './Toast';
+import { ExternalIcon } from './icons';
 
 const SHOWN = 10;
 const SALTY_SHOWN = 5;
@@ -185,7 +186,7 @@ function Suggestions({ deck, onView }: { deck: Deck; onView: (v: Viewing) => voi
     <div className="edhrec-block">
       <div className="panel-subhead">
         <span className="panel-subhead-title">Popular with {name.split(' // ')[0]}</span>
-        <a className="link-btn small" href={edhrecCommanderUrl(name)} target="_blank" rel="noreferrer">EDHREC ↗</a>
+        <a className="link-btn small" href={edhrecCommanderUrl(name)} target="_blank" rel="noreferrer">EDHREC <ExternalIcon /></a>
       </div>
       {failed ? <div className="muted small">EDHREC isn’t available right now. Try again later.</div>
         : data === undefined ? <div className="muted small">Loading…</div>

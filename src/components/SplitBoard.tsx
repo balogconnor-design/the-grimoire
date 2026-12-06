@@ -9,6 +9,7 @@ import { CardModal } from './CardModal';
 import { ManaCost } from './Mana';
 import { hideArt, hoverArtProps } from './HoverArt';
 import { useToast } from './Toast';
+import { ToLeftIcon, TrashIcon } from './icons';
 
 export const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Maybeboard' };
 
@@ -96,8 +97,8 @@ export function SplitBoard({ deck, board, sortBy, priceSkips }: {
               <span className="entry-price">{formatUSD(entryPrice(e, priceSkips))}</span>
               <div className="entry-actions">
                 <button className="icon-btn sm" title="Move to the main deck" aria-label={`Move ${e.card.name} to the main deck`}
-                  onClick={() => { moveEntry(deck.id, e.uid, 'main'); toast(`Moved ${e.card.name} to Main`); }}>⇤</button>
-                <button className="icon-btn sm danger" title="Remove" aria-label={`Remove ${e.card.name}`} onClick={() => removeEntry(deck.id, e.uid)}>🗑</button>
+                  onClick={() => { moveEntry(deck.id, e.uid, 'main'); toast(`Moved ${e.card.name} to Main`); }}><ToLeftIcon /></button>
+                <button className="icon-btn sm danger" title="Remove" aria-label={`Remove ${e.card.name}`} onClick={() => removeEntry(deck.id, e.uid)}><TrashIcon /></button>
               </div>
             </li>
           ))}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDownIcon, ChevronRightIcon } from './icons';
 
 /**
  * A Metrics section that folds away to its heading. Each section has a starting state; once you open
@@ -75,7 +76,7 @@ export function Collapsible({ id, title, titleHint, defaultOpen = true, meta, cl
     <div className={`detail-section collapsible ${open ? 'open' : 'closed'} ${className}`}>
       <div className="section-head">
         <button type="button" className="collapse-head" onClick={toggle} aria-expanded={open} title={titleHint}>
-          <span className="collapse-caret" aria-hidden>{open ? '▾' : '▸'}</span>
+          <span className="collapse-caret" aria-hidden>{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
           <h3>{title}</h3>
         </button>
         {(meta != null || (!open && closedMeta != null)) && (
@@ -100,7 +101,7 @@ export function SubCollapsible({ id, title, meta, defaultOpen = true, children }
     <div className="panel-block">
       <button type="button" className="panel-subhead sub-collapse" aria-expanded={open}
         onClick={() => { setOpen(!open); saveChoice(id, !open); }}>
-        <span className="panel-subhead-title"><span className="collapse-caret" aria-hidden>{open ? '▾' : '▸'}</span> {title}</span>
+        <span className="panel-subhead-title"><span className="collapse-caret" aria-hidden>{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span> {title}</span>
         {meta != null && <span className="muted small">{meta}</span>}
       </button>
       {open && children}

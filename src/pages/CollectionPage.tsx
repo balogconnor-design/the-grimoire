@@ -33,13 +33,14 @@ import { SellModal, TradeModal } from '../components/TransactionModals';
 import { PurchasedDecks, Stat, Transactions } from './CollectionLedger';
 import { LabeledTable } from '../components/LabeledTable';
 import { FavoritesTab } from './FavoritesTab';
+import { SwapIcon, BellIcon, CheckIcon, ColumnsIcon, DownloadIcon, EditIcon, RefreshIcon, SearchIcon, CartIcon, TagIcon, TrashIcon, StarIcon } from '../components/icons';
 
 export type { CollectionTab };
-const TABS: { id: CollectionTab; label: string }[] = [
+const TABS: { id: CollectionTab; label: ReactNode }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'stats', label: 'Stats' },
   { id: 'inventory', label: 'Inventory' },
-  { id: 'favorites', label: '★ Favorites' },
+  { id: 'favorites', label: <><StarIcon /> Favorites</> },
   { id: 'decks', label: 'Purchased decks' },
   { id: 'transactions', label: 'Transactions' },
   { id: 'buy', label: 'Buy list' },
@@ -77,7 +78,7 @@ export function CollectionPage({ tab }: { tab: CollectionTab }) {
       const n = await refreshCollectionPrices((d, t) => setRefreshing(`${d}/${t}`));
       // Lots with price alerts are checked against the new prices straight away.
       const alerts = n ? await checkLotAlerts().catch(() => 0) : 0;
-      toast(n ? `Updated prices for ${n} printings${alerts ? ` · ${alerts} new price alert${alerts === 1 ? '' : 's'} in 🔔` : ''}` : 'Nothing to refresh yet', 'success');
+      toast(n ? `Updated prices for ${n} printings${alerts ? ` · ${alerts} new price alert${alerts === 1 ? '' : 's'} in notifications` : ''}` : 'Nothing to refresh yet', 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -98,8 +99,8 @@ export function CollectionPage({ tab }: { tab: CollectionTab }) {
           </p>
         </div>
         <div className="head-actions">
-          <button className="btn" onClick={refresh} disabled={!!refreshing}>{refreshing ? `Refreshing ${refreshing}` : '↻ Refresh prices'}</button>
-          <button className="btn" onClick={() => setExporting(items)}>⇩ Export & backup</button>
+          <button className="btn" onClick={refresh} disabled={!!refreshing}>{refreshing ? `Refreshing ${refreshing}` : <><RefreshIcon /> Refresh prices</>}</button>
+          <button className="btn" onClick={() => setExporting(items)}><DownloadIcon /> Export & backup</button>
           <button className="btn btn-primary btn-lg" onClick={() => setAdding(true)}>+ Add cards</button>
         </div>
       </div>
@@ -290,9 +291,9 @@ function Overview({ onAdd, showInInventory }: { onAdd: () => void; showInInvento
                   <li key={d.id}>
                     <button className="alert-row" onClick={() => navigate(`/deck/${d.id}`)}>
                       <span className={`own-dot ${c.complete ? 'full' : c.covered ? 'part' : 'none'}`} aria-hidden />
-                      <span className="truncate">{d.favorite ? '★ ' : ''}{d.name}</span>
+                      <span className="truncate">{d.favorite && <><StarIcon />{' '}</>}{d.name}</span>
                       <span className="muted small">{c.totalNeed ? `${c.covered}/${c.totalNeed}` : 'empty'}</span>
-                      <span className="price">{c.missing ? formatUSD(c.missingCost) : '✓'}</span>
+                      <span className="price">{c.missing ? formatUSD(c.missingCost) : <CheckIcon />}</span>
                     </button>
                   </li>
                 );
@@ -420,7 +421,7 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
     <div className="inventory">
       <div className="library-toolbar">
         <div className="search-wrap">
-          <span className="search-icon" aria-hidden>⌕</span>
+          <span className="search-icon" aria-hidden><SearchIcon /></span>
           <input className="input library-search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder='Search your collection… e.g. sol ring, is:foil usd>10, coltag:binder status:sell gain>=25' aria-label="Search collection" />
         </div>
@@ -442,7 +443,7 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
         <ColumnPicker cols={cols} onChange={setCols} />
       </div>
       <div className="tag-filter-row">
-        {[['is:fav', '★ Favorites'], ['is:foil', 'Foil'], ['is:alt', 'Alt art'], ['is:gain', '▲ Gains'], ['is:loss', '▼ Losses'], ['is:forsale', 'For sale/trade'], ['is:unallocated', 'Not in a deck']].map(([q, l]) => (
+        {([['is:fav', <><StarIcon /> Favorites</>], ['is:foil', 'Foil'], ['is:alt', 'Alt art'], ['is:gain', '▲ Gains'], ['is:loss', '▼ Losses'], ['is:forsale', 'For sale/trade'], ['is:unallocated', 'Not in a deck']] as [string, ReactNode][]).map(([q, l]) => (
           <button key={q} className={`chip ${query.includes(q) ? 'chip-on' : ''}`} onClick={() => quick(q)}>{l}</button>
         ))}
         {allTags.slice(0, 12).map((t) => <Tag key={t} scope="collection" small onClick={() => onTagClick('collection', t)}>{t}</Tag>)}
@@ -511,7 +512,7 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
                         {i.finish !== 'nonfoil' && <span className={`finish-badge ${i.finish}`}>{FINISH_LABEL[i.finish]}</span>}
                         {badges.map((b) => <span key={b} className="print-badge">{b}</span>)}
                         {i.condition && !show('condition') && <span className="cond-badge">{i.condition}</span>}
-                        {hasLotAlert(i) && !show('alerts') && <span className="alert-badge" title={alertText(i)} aria-label={`Price alert: ${alertText(i)}`}>🔔</span>}
+                        {hasLotAlert(i) && !show('alerts') && <span className="alert-badge" title={alertText(i)} aria-label={`Price alert: ${alertText(i)}`}><BellIcon /></span>}
                         {!show('tags') && <TagList groups={[{ scope: 'global', tags: globalTags.get(i.card.name) ?? [] }, { scope: 'collection', tags: i.tags }, { scope: 'scryfall', tags: stags.get(i.card.name) ?? [] }]} max={3} onTagClick={onTagClick} />}
                       </span>
                     </div>
@@ -553,7 +554,7 @@ function Inventory({ query, setQuery, onExport, onAdd }: { query: string; setQue
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="row-actions">
                       <button className="icon-btn sm" title="Sell" aria-label={`Sell ${i.card.name}`} onClick={() => setSelling([i.id])}>$</button>
-                      <button className="icon-btn sm" title="Tag" aria-label={`Tag ${i.card.name}`} onClick={() => setTagging(i)}>🏷</button>
+                      <button className="icon-btn sm" title="Tag" aria-label={`Tag ${i.card.name}`} onClick={() => setTagging(i)}><TagIcon /></button>
                     </span>
                   </td>
                 </tr>
@@ -619,7 +620,7 @@ function ColumnPicker({ cols, onChange }: { cols: InvColumn[]; onChange: (c: Inv
   const toggle = (id: InvColumn) => onChange(INV_COLUMNS.map((c) => c.id).filter((c) => (c === id ? !cols.includes(id) : cols.includes(c))));
   return (
     <div className="col-picker" ref={ref}>
-      <button className={`btn btn-sm ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true">▥ Columns</button>
+      <button className={`btn btn-sm ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true"><ColumnsIcon /> Columns</button>
       {open && (
         <div className="col-picker-menu" role="group" aria-label="Inventory columns">
           <div className="muted tiny">Card is always shown.</div>
@@ -675,17 +676,17 @@ function BulkBar({ ids, pl, allTags, onClear, onExport, onSell, onTrade }: { ids
           <button className="btn btn-sm" type="submit" disabled={!tag.trim()}>+ Tag</button>
           <button className="btn btn-sm btn-ghost" type="button" disabled={!tag.trim()} onClick={removeTag}>− Untag</button>
         </form>
-        <button className="btn btn-sm" onClick={() => bulkUpdate(ids, (d) => { d.favorite = true; })}>★</button>
-        <button className="btn btn-sm" onClick={() => bulkUpdate(ids, (d) => { d.favorite = false; })}>☆</button>
+        <button className="btn btn-sm" onClick={() => bulkUpdate(ids, (d) => { d.favorite = true; })} title="Mark as favorites" aria-label="Mark as favorites"><StarIcon /></button>
+        <button className="btn btn-sm" onClick={() => bulkUpdate(ids, (d) => { d.favorite = false; })} title="Remove from favorites" aria-label="Remove from favorites"><StarIcon on={false} /></button>
         <button className="btn btn-sm btn-primary" onClick={onSell}>$ Sell…</button>
-        <button className="btn btn-sm" onClick={onTrade}>⇄ Trade…</button>
+        <button className="btn btn-sm" onClick={onTrade}><SwapIcon /> Trade…</button>
         <button className="btn btn-sm" onClick={onExport}>Export</button>
         {confirmDel ? (
           <>
             <button className="btn btn-sm btn-danger" onClick={async () => { await deleteItems(ids); onClear(); }}>Delete {n}</button>
             <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(false)}>Keep</button>
           </>
-        ) : <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(true)}>🗑</button>}
+        ) : <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(true)} title="Delete" aria-label="Delete"><TrashIcon /></button>}
         <button className="link-btn small" onClick={onClear}>Clear selection</button>
       </div>
     </div>
@@ -756,13 +757,13 @@ function BuyList() {
           <div className="ie-actions ie-left">
             <label className="radio"><input type="checkbox" checked={settings.ignoreBasics} onChange={(e) => setSettings({ ignoreBasics: e.target.checked })} /> Ignore basic lands</label>
             <button className="btn btn-sm" onClick={findCheapest} disabled={!!finding || !lines.length}>{finding ? `Checking ${finding}…` : '$ Find cheapest printings'}</button>
-            <button className="btn btn-sm" onClick={exportText} disabled={!lines.length}>⇩ Export list</button>
+            <button className="btn btn-sm" onClick={exportText} disabled={!lines.length}><DownloadIcon /> Export list</button>
           </div>
         </div>
       </div>
 
       {lines.length === 0 ? (
-        <div className="empty">{decks.length ? 'You own everything your decks need. 🎉' : 'Create a deck to see what you need to buy.'}</div>
+        <div className="empty">{decks.length ? 'You own everything your decks need.' : 'Create a deck to see what you need to buy.'}</div>
       ) : (
         <div className="table-wrap">
           <LabeledTable className="inv-table">
@@ -792,7 +793,7 @@ function BuyList() {
                     <td className="num"><b>{l.buy}</b></td>
                     <td className="num">{formatUSD(unit)}</td>
                     <td className="num">{formatUSD(unit != null ? unit * l.buy : null)}</td>
-                    <td><button className="btn btn-sm" title="Mark as purchased — adds to your collection" onClick={() => setBuying(l)}>🛒 Bought</button></td>
+                    <td><button className="btn btn-sm" title="Mark as purchased — adds to your collection" onClick={() => setBuying(l)}><CartIcon /> Bought</button></td>
                   </tr>
                 );
               })}
@@ -859,7 +860,7 @@ function TradeBinder() {
         <span className="muted small">Lots marked Sell / Trade, minus copies committed to decks.</span>
         <span className="spacer" />
         <button className="btn btn-sm" onClick={copy} disabled={!binder.length}>Copy list</button>
-        <button className="btn btn-sm" onClick={() => download('trade-binder.txt', listText())} disabled={!binder.length}>⇩ Download list</button>
+        <button className="btn btn-sm" onClick={() => download('trade-binder.txt', listText())} disabled={!binder.length}><DownloadIcon /> Download list</button>
       </div>
       {binder.length === 0 ? (
         <div className="empty">Nothing in your binder. Set a lot's Market status to Sell or Trade (in Inventory, or in bulk) to list it here.</div>
@@ -974,9 +975,9 @@ function Watchlist() {
                     <td><Sparkline points={priceSeries(snaps, w.card.id, w.finish).slice(-30).map((p) => p.price)} /></td>
                     <td>
                       <span className="row-actions">
-                        <button className="btn btn-sm" onClick={() => setBought({ id: w.id, card: w.card, qty: w.qty })}>🛒 Bought</button>
-                        <button className="icon-btn sm" title="Edit" onClick={() => setEditing({ id: w.id })}>✎</button>
-                        <button className="icon-btn sm danger" title="Remove" onClick={() => watchT.remove(w.id)}>🗑</button>
+                        <button className="btn btn-sm" onClick={() => setBought({ id: w.id, card: w.card, qty: w.qty })}><CartIcon /> Bought</button>
+                        <button className="icon-btn sm" title="Edit" aria-label="Edit" onClick={() => setEditing({ id: w.id })}><EditIcon /></button>
+                        <button className="icon-btn sm danger" title="Remove" aria-label="Remove" onClick={() => watchT.remove(w.id)}><TrashIcon /></button>
                       </span>
                     </td>
                   </tr>

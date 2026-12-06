@@ -8,6 +8,7 @@ import {
 import { useAllCollectionTags } from '../lib/hooks';
 import { TagEditor } from './TagEditor';
 import { useToast } from './Toast';
+import { BellIcon, StarIcon } from './icons';
 
 export interface ItemDraft {
   card: Card;
@@ -153,18 +154,18 @@ export function ItemForm({ draft, onChange, showPrint = true }: { draft: ItemDra
           </label>
         )}
         <label className="if-field">
-          <span className="label">🔔 Alert if it drops to</span>
+          <span className="label"><BellIcon /> Alert if it drops to</span>
           <input className="input" type="number" min={0} step="0.01" value={belowText} placeholder="no alert" aria-label="Alert if the price drops to"
             onChange={(e) => { setBelowText(e.target.value); set({ alertBelow: numOrUndef(e.target.value) }); }} />
         </label>
         <label className="if-field">
-          <span className="label">🔔 Alert if it rises to</span>
+          <span className="label"><BellIcon /> Alert if it rises to</span>
           <input className="input" type="number" min={0} step="0.01" value={aboveText} placeholder="no alert" aria-label="Alert if the price rises to"
             onChange={(e) => { setAboveText(e.target.value); set({ alertAbove: numOrUndef(e.target.value) }); }} />
         </label>
       </div>
       {(draft.alertBelow != null || draft.alertAbove != null) && (
-        <p className="muted tiny">Price alerts compare this printing's market price{current != null ? ` (now ${formatUSD(current)})` : ''} and show in 🔔 when it crosses them, checked while the app is open.</p>
+        <p className="muted tiny">Price alerts compare this printing's market price{current != null ? ` (now ${formatUSD(current)})` : ''} and show in <BellIcon /> when it crosses them, checked while the app is open.</p>
       )}
 
       <div className="if-field">
@@ -176,7 +177,7 @@ export function ItemForm({ draft, onChange, showPrint = true }: { draft: ItemDra
         <input className="input" value={draft.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} placeholder="e.g. signed by the artist" />
       </label>
       <label className="radio">
-        <input type="checkbox" checked={draft.favorite} onChange={(e) => set({ favorite: e.target.checked })} /> ★ Favorite
+        <input type="checkbox" checked={draft.favorite} onChange={(e) => set({ favorite: e.target.checked })} /> <StarIcon /> Favorite
       </label>
     </div>
   );

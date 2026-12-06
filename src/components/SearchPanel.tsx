@@ -20,11 +20,12 @@ import { SavedSearches } from './SavedSearches';
 import { SCOPE_META, type TagScope } from './TagEditor';
 import { ColorPips } from './Mana';
 import { useToast } from './Toast';
+import { ExternalIcon, AdvancedIcon, TagIcon, StarIcon } from './icons';
 
 /** Quick searches for the most played cards (Scryfall's EDHREC order) within the deck's colours and format. */
 const POPULAR = {
-  staples: { label: '★ Popular staples', query: '-t:land', title: 'Most played nonland cards in your colours (by EDHREC popularity)' },
-  lands: { label: '★ Popular lands', query: 't:land -t:basic', title: 'Most played nonbasic lands in your colours (by EDHREC popularity)' },
+  staples: { label: 'Popular staples', query: '-t:land', title: 'Most played nonland cards in your colours (by EDHREC popularity)' },
+  lands: { label: 'Popular lands', query: 't:land -t:basic', title: 'Most played nonbasic lands in your colours (by EDHREC popularity)' },
 } as const;
 
 const BOARD_NAME: Record<Board, { full: string; short: string }> = {
@@ -240,7 +241,7 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode, f
       <div className="panel-head">
         <h2>Card Search</h2>
         <span className="panel-head-tools">
-          <a className="muted small" href="https://scryfall.com/docs/syntax" target="_blank" rel="noreferrer">Syntax guide ↗</a>
+          <a className="muted small" href="https://scryfall.com/docs/syntax" target="_blank" rel="noreferrer">Syntax guide <ExternalIcon /></a>
           {onMode && !collapsed && (
             <button type="button" className="icon-btn sm search-mode-btn" onClick={() => onMode('collapsed')} title="Collapse Card Search to just the search bar" aria-label="Collapse Card Search"><Chevron dir="up" /></button>
           )}
@@ -268,14 +269,14 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode, f
         <div className="search-options">
           {/* Collapsed shows only the first four: Advanced, Saved, Tags, Favorites (see .search-panel.collapsed). */}
           <button type="button" className={`chip ${showAdv ? 'chip-on' : ''}`} onClick={() => { expand(); setShowAdv((s) => !s); }} aria-expanded={showAdv}>
-            ⚙ Advanced{advCount > 0 && <span className="adv-count">{advCount}</span>}
+            <AdvancedIcon /> Advanced{advCount > 0 && <span className="adv-count">{advCount}</span>}
           </button>
           <SavedSearches query={query} onApply={apply} />
-          <button type="button" className={`chip ${showTags ? 'chip-on' : ''}`} onClick={() => { expand(); setShowTags((v) => !v); }} aria-pressed={showTags}>🏷 Tags</button>
+          <button type="button" className={`chip ${showTags ? 'chip-on' : ''}`} onClick={() => { expand(); setShowTags((v) => !v); }} aria-pressed={showTags}><TagIcon /> Tags</button>
           <button
             type="button" className={`chip ${favOnly ? 'chip-gold' : ''}`} aria-pressed={favOnly} title="Only favorite cards (owned or not)"
             onClick={() => { const on = !favOnly; setFavOnly(on); if (on || userQuery || results.length) void run(undefined, undefined, on); }}
-          >★ Favorites</button>
+          ><StarIcon /> Favorites</button>
           {fmt.hasCommander && identity && (
             <label className={`chip ${useIdentity ? 'chip-on' : ''}`}>
               <input type="checkbox" checked={useIdentity} onChange={(e) => toggleIdentity(e.target.checked)} />
@@ -292,10 +293,10 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode, f
             {SORT_ORDERS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
           </select>
           {fmt.hasCommander && !identity && (
-            <button type="button" className="chip chip-gold" onClick={findCommander}>★ Find a commander</button>
+            <button type="button" className="chip chip-gold" onClick={findCommander}><StarIcon /> Find a commander</button>
           )}
           {fmt.hasCommander && (Object.keys(POPULAR) as (keyof typeof POPULAR)[]).map((k) => (
-            <button key={k} type="button" className="chip chip-gold" title={POPULAR[k].title} onClick={() => popular(k)}>{POPULAR[k].label}</button>
+            <button key={k} type="button" className="chip chip-gold" title={POPULAR[k].title} onClick={() => popular(k)}><StarIcon /> {POPULAR[k].label}</button>
           ))}
           {board !== 'main' && <span className="add-target" title="The + button and drag and drop add to the board shown in the deck list">Adding to the {target.full}</span>}
         </div>

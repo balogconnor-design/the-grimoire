@@ -1,6 +1,11 @@
-Life tracker number fonts (digit-only subsets: 0-9, + and -, from Google Fonts).
-All are licensed under the SIL Open Font License 1.1: https://openfontlicense.org
+Fonts bundled with The Grimoire. All are licensed under the SIL Open Font License 1.1: https://openfontlicense.org
 
+Interface fonts (Latin subsets, variable weight, from Fontsource):
+inter.woff2           Inter, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+inter-italic.woff2    Inter Italic, same authors and license
+cinzel-display.woff2  Cinzel (brand name and page titles), Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+
+Life tracker number fonts (digit-only subsets: 0-9, + and -, from Google Fonts):
 cinzel.woff2          Cinzel, Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 orbitron.woff2        Orbitron, Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron)
 bangers.woff2         Bangers, Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)

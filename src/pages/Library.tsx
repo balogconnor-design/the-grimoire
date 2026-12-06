@@ -20,6 +20,7 @@ import { navigate } from '../lib/router';
 import { useAllDeckTags, usePool } from '../lib/hooks';
 import { ownedPriceSkips, type DeckCoverage } from '../lib/ownership';
 import { pctText, recordText, recordTitle, useDeckRecords } from '../lib/results';
+import { SearchIcon, TrashIcon, WarnIcon, UploadIcon, StarIcon } from '../components/icons';
 
 type StatusFilter = 'all' | 'in-progress' | 'finished';
 const BOARD_LABEL = { main: 'Main', side: 'Sideboard', maybe: 'Maybe' } as const;
@@ -78,20 +79,20 @@ export function Library() {
           </p>
         </div>
         <div className="library-head-actions">
-          <button className="btn btn-lg" onClick={() => setImporting(true)}>⇪ Import deck</button>
+          <button className="btn btn-lg" onClick={() => setImporting(true)}><UploadIcon /> Import deck</button>
           <button className="btn btn-primary btn-lg" onClick={() => setCreating(true)}>+ New deck</button>
         </div>
       </div>
 
       <div className="library-toolbar">
         <div className="search-wrap">
-          <span className="search-icon" aria-hidden>⌕</span>
+          <span className="search-icon" aria-hidden><SearchIcon /></span>
           <input
             className="input library-search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter decks by name, tag, or a card they contain…" aria-label="Filter decks"
           />
         </div>
-        <button className={`chip ${favOnly ? 'chip-gold' : ''}`} onClick={() => setFavOnly((f) => !f)} aria-pressed={favOnly}>★ Favorites</button>
+        <button className={`chip ${favOnly ? 'chip-gold' : ''}`} onClick={() => setFavOnly((f) => !f)} aria-pressed={favOnly}><StarIcon /> Favorites</button>
         <div className="status-toggle">
           {(['all', 'in-progress', 'finished'] as StatusFilter[]).map((s) => (
             <button key={s} className={`seg ${status === s ? 'on' : ''}`} onClick={() => setStatus(s)}>
@@ -132,7 +133,7 @@ export function Library() {
           <p className="muted">Search the entire Scryfall card database, pick a commander, and track your curve, colors and price as you go.</p>
           <div className="library-head-actions">
             <button className="btn btn-primary btn-lg" onClick={() => setCreating(true)}>+ New deck</button>
-            <button className="btn btn-lg" onClick={() => setImporting(true)}>⇪ Import deck</button>
+            <button className="btn btn-lg" onClick={() => setImporting(true)}><UploadIcon /> Import deck</button>
           </div>
           <p className="muted small empty-restore">
             Moving from another device or browser? <button className="link-btn" onClick={() => setRestoring(true)}>Restore a backup</button>
@@ -174,7 +175,7 @@ function DeckTile({ deck, matches, coverage, snaps, onTagClick }: { deck: Deck; 
     <div className="deck-tile" role="link" tabIndex={0} onClick={() => navigate(`/deck/${deck.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/deck/${deck.id}`)}>
       <div className="tile-art" style={cover ? { backgroundImage: `url(${cardImage(cover, 'art_crop')})` } : undefined}>
         <span className={`status-badge ${deck.status}`}>{deck.status === 'finished' ? 'Finished' : 'In progress'}</span>
-        {!legal && <span className="warn-badge" title="Deck doesn't meet format requirements yet">⚠</span>}
+        {!legal && <span className="warn-badge" title="Deck doesn't meet format requirements yet"><WarnIcon /></span>}
         <span className="tile-fav"><FavStar on={!!deck.favorite} onToggle={() => toggleDeckFavorite(deck.id)} label="favorite deck" /></span>
       </div>
       {hasSpells && <div className="tile-colors" style={{ background: colorBarBackground(shares) }} title={shareTitle} aria-label={`Deck colours: ${shareTitle}`} role="img" />}
@@ -226,7 +227,7 @@ function DeckTile({ deck, matches, coverage, snaps, onTagClick }: { deck: Deck; 
           ) : (
             <>
               <span className="muted tiny">Edited {new Date(deck.updatedAt).toLocaleDateString()}</span>
-              <button className="btn btn-sm btn-ghost tile-delete" onClick={() => setConfirmDelete(true)} aria-label={`Delete deck ${deck.name}`}>🗑 Delete</button>
+              <button className="btn btn-sm btn-ghost tile-delete" onClick={() => setConfirmDelete(true)} aria-label={`Delete deck ${deck.name}`}><TrashIcon /> Delete</button>
             </>
           )}
         </div>

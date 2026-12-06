@@ -8,6 +8,7 @@ import {
 } from '../lib/advanced';
 import { getSets, type SetInfo } from '../lib/scryfall';
 import { ManaSymbol } from './Mana';
+import { TagIcon, CloseIcon } from './icons';
 
 const COLORS = ['W', 'U', 'B', 'R', 'G', 'C'];
 const MANA_BUTTONS = ['W', 'U', 'B', 'R', 'G', 'C', 'X', 'S', 'W/U', 'B/G', 'W/P', '2/W'];
@@ -87,7 +88,7 @@ function RowList<T>({ rows, onChange, blank, render, addLabel }: {
         <div className="adv-inline" key={i}>
           {render(r, (patch) => onChange(rows.map((x, j) => (j === i ? { ...x, ...patch } : x))))}
           {rows.length > 1 && (
-            <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))}>✕</button>
+            <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))}><CloseIcon /></button>
           )}
         </div>
       ))}
@@ -154,7 +155,7 @@ export function AdvancedSearch({ value: a, onChange, collection = true }: {
                     onClick={() => set({ types: a.types.map((x, j) => (j === i ? { ...x, mode: x.mode === 'is' ? 'not' : 'is' } : x)) })}>
                     {t.mode === 'not' ? 'not ' : ''}{t.value}
                   </button>
-                  <button type="button" className="link-btn" aria-label={`Remove ${t.value}`} onClick={() => set({ types: a.types.filter((_, j) => j !== i) })}>✕</button>
+                  <button type="button" className="link-btn" aria-label={`Remove ${t.value}`} onClick={() => set({ types: a.types.filter((_, j) => j !== i) })}><CloseIcon /></button>
                 </span>
               ))}
               {a.types.filter((t) => t.mode === 'is').length > 1 && (
@@ -259,7 +260,7 @@ export function AdvancedSearch({ value: a, onChange, collection = true }: {
               {a.sets.map((code) => (
                 <span key={code} className="chip chip-on" title={setName(code)}>
                   {code.toUpperCase()}{setName(code) ? ` · ${setName(code)}` : ''}
-                  <button type="button" className="link-btn" aria-label={`Remove ${code}`} onClick={() => set({ sets: a.sets.filter((x) => x !== code) })}>✕</button>
+                  <button type="button" className="link-btn" aria-label={`Remove ${code}`} onClick={() => set({ sets: a.sets.filter((x) => x !== code) })}><CloseIcon /></button>
                 </span>
               ))}
             </div>
@@ -408,7 +409,7 @@ function TagsSection({ value: a, set }: { value: Adv; set: (patch: Partial<Adv>)
       <div className="tag-pick-group">
         <span className="label">Yours</span>
         <div className="tag-pick-chips">
-          {own.length ? own.map((t) => chip(t, 'own')) : <span className="muted small">No tags yet. Tag a card with 🏷 and it shows here.</span>}
+          {own.length ? own.map((t) => chip(t, 'own')) : <span className="muted small">No tags yet. Tag a card with <TagIcon /> and it shows here.</span>}
         </div>
       </div>
     </fieldset>

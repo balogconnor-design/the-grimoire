@@ -14,6 +14,7 @@ import { KIND_LABEL, whereLabel } from '../lib/ledger';
 import { SellModal, TradeModal } from './TransactionModals';
 import { cardImage, formatUSD } from '../lib/rules';
 import { navigate } from '../lib/router';
+import { SwapIcon, BellIcon, TagIcon, TrashIcon } from './icons';
 
 // ---------- Add ----------
 
@@ -93,7 +94,7 @@ export function ItemModal({ itemId, onClose }: { itemId: string; onClose: () => 
             <div><span className="label">30-day trend</span><Trend pct={trendPct(snaps, item.card, item.finish, 30)} days={30} /></div>
           </div>
           <ValueChart series={series} height={130} label="Market price" />
-          <button className="btn btn-sm" onClick={() => setTagging(true)}>🏷 Tags in decks & collection</button>
+          <button className="btn btn-sm" onClick={() => setTagging(true)}><TagIcon /> Tags in decks & collection</button>
         </div>
 
         <div className="im-main">
@@ -116,7 +117,7 @@ export function ItemModal({ itemId, onClose }: { itemId: string; onClose: () => 
                     <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Keep</button>
                   </>
                 ) : (
-                  <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(true)}>🗑 Delete lot</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(true)}><TrashIcon /> Delete lot</button>
                 )}
                 <button className="btn" disabled={!dirty} onClick={() => setDraft(toDraft(item))}>Reset</button>
                 <button className="btn btn-primary" disabled={!dirty} onClick={save}>Save changes</button>
@@ -199,7 +200,7 @@ function SellForm({ item, onDone }: { item: CollectionItem; onDone: () => void }
       </div>
       <div className="ie-actions ie-left">
         <button className="btn btn-primary" onClick={() => setOpen('sell')}>$ Sell…</button>
-        <button className="btn" onClick={() => setOpen('trade')}>⇄ Trade for other cards…</button>
+        <button className="btn" onClick={() => setOpen('trade')}><SwapIcon /> Trade for other cards…</button>
       </div>
       {!isForSale(item.intent) && <div className="muted tiny">Tip: set Market status to Sell or Trade to list this lot in your trade binder.</div>}
       {history.length > 0 && (
@@ -289,7 +290,7 @@ export function WatchModal({ card, watchId, onClose }: { card?: Card; watchId?: 
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
       </div>
-      <p className="muted small">Targets alert you in 🔔 when the price crosses them (checked while the app is open). Cheapest printing compares every printing of the card in this finish.</p>
+      <p className="muted small">Targets alert you in <BellIcon /> when the price crosses them (checked while the app is open). Cheapest printing compares every printing of the card in this finish.</p>
       <div className="ie-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={save}>{existing ? 'Save' : '+ Watch'}</button>

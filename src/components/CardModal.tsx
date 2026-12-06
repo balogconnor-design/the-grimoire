@@ -22,6 +22,7 @@ import { ManageScryfallTags } from './ScryfallTagSettings';
 import { deckmatesByTag, mainGroup } from '../lib/deckTags';
 import { setMainTag } from '../lib/actions';
 import { pinCard, useCanPin } from '../lib/viewPanel';
+import { ExternalIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, ImageIcon, PinIcon, FlipIcon, TagIcon, StarIcon } from './icons';
 
 interface Props {
   card: Card;
@@ -158,9 +159,9 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
         <div className="card-modal-image">
           {step && position && (
             <div className="card-step">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(-1)} aria-label="Previous card" title="Previous card (←)">‹</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(-1)} aria-label="Previous card" title="Previous card (←)"><ChevronLeftIcon /></button>
               <span className="muted small">{position.index + 1} of {position.total}</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(1)} aria-label="Next card" title="Next card (→)">›</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => step(1)} aria-label="Next card" title="Next card (→)"><ChevronRightIcon /></button>
             </div>
           )}
           {img ? (
@@ -170,11 +171,11 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
           ) : <div className="card-img-missing">{card.name}</div>}
           {!inline && canPin && (
             <button type="button" className="btn btn-ghost btn-sm pin-btn" onClick={() => { pinCard(card, entryUid); onClose(); }}
-              title="Pin this card to the view panel under Card Search (or right-click any card)">📌 Pin to view panel</button>
+              title="Pin this card to the view panel under Card Search (or right-click any card)"><PinIcon /> Pin to view panel</button>
           )}
           {hasBackFaceImage(card) && (
             <button className="btn btn-ghost flip-btn" onClick={() => setFace((f) => (f ? 0 : 1))}>
-              ⟲ Show {face ? 'front' : 'back'} face
+              <FlipIcon /> Show {face ? 'front' : 'back'} face
             </button>
           )}
           <div className="print-meta">
@@ -190,7 +191,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
             <button
               type="button" className={`btn btn-sm card-fav-btn ${favorite ? 'on' : ''}`} aria-pressed={favorite}
               onClick={() => setCardFavorite(card, !favorite)}
-            >{favorite ? '★ Favorite' : '☆ Add to favorites'}</button>
+            >{favorite ? <><StarIcon /> Favorite</> : <><StarIcon on={false} /> Add to favorites</>}</button>
           </div>
           {shownFaces.map((f, i) => (
             <div key={i} className="face-block">
@@ -232,7 +233,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
               <h3>Tags</h3>
               <span className="card-tags-tools">
                 <ManageScryfallTags />
-                <button className="btn btn-sm" onClick={() => setSub('tag')}>🏷 Edit your tags</button>
+                <button className="btn btn-sm" onClick={() => setSub('tag')}><TagIcon /> Edit your tags</button>
               </span>
             </div>
             {allTags.length ? (
@@ -279,7 +280,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
               {inDeck.length > 0 && (
                 <div className="muted small">
                   In this deck: {inDeck.map((e) => `${e.qty}× ${e.board === 'main' ? 'main' : e.board === 'side' ? 'sideboard' : 'maybeboard'}`).join(', ')}
-                  {isCommander && ' · ★ Commander'}
+                  {isCommander && <> · <StarIcon /> Commander</>}
                 </div>
               )}
               <div className="add-controls">
@@ -298,7 +299,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
                 </button>
                 {fmt.hasCommander && canBeCommander(card, fmt) && !isCommander && (
                   <button className="btn btn-gold" onClick={() => toast(setCommander(deck.id, card), 'success')}>
-                    ★ Set as {fmt.id === 'oathbreaker' ? 'Oathbreaker' : 'Commander'}
+                    <StarIcon /> Set as {fmt.id === 'oathbreaker' ? 'Oathbreaker' : 'Commander'}
                   </button>
                 )}
                 {entryUid && (
@@ -328,7 +329,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
           <div className="collection-panel">
             <div className="section-head">
               <h3>Your collection</h3>
-              <span className="muted small">{lots.length ? `${lots.reduce((n, i) => n + i.qty, 0)} owned` : 'Not owned'}{watching ? ' · 👁 watching' : ''}</span>
+              <span className="muted small">{lots.length ? `${lots.reduce((n, i) => n + i.qty, 0)} owned` : 'Not owned'}{watching && <> · <EyeIcon /> watching</>}</span>
             </div>
             {lots.length > 0 && (
               <ul className="lot-list">
@@ -349,8 +350,8 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
             )}
             <div className="add-controls">
               <button className="btn btn-sm" onClick={() => setSub('add')}>+ Add this print to collection</button>
-              <button className="btn btn-sm" onClick={() => setSub('watch')}>👁 Watch price</button>
-              <button className="btn btn-sm" onClick={() => setSub('tag')}>🏷 Tag</button>
+              <button className="btn btn-sm" onClick={() => setSub('watch')}><EyeIcon /> Watch price</button>
+              <button className="btn btn-sm" onClick={() => setSub('tag')}><TagIcon /> Tag</button>
             </div>
           </div>
 
@@ -372,7 +373,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
           <div className="printings">
             {!prints ? (
               <button className="btn btn-ghost" onClick={loadPrints} disabled={loadingPrints}>
-                {loadingPrints ? 'Loading printings…' : '🖼 Choose printing / art'}
+                {loadingPrints ? 'Loading printings…' : <><ImageIcon /> Choose printing / art</>}
               </button>
             ) : (
               <>
@@ -396,7 +397,7 @@ function CardModalBody({ card: initial, deckId, entryUid, onClose, onNavigate, s
           </div>
 
           {card.scryfall_uri && (
-            <a className="muted small" href={card.scryfall_uri} target="_blank" rel="noreferrer">View on Scryfall ↗</a>
+            <a className="muted small" href={card.scryfall_uri} target="_blank" rel="noreferrer">View on Scryfall <ExternalIcon /></a>
           )}
         </div>
       </div>
