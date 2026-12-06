@@ -322,6 +322,28 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .has-view .search-rail { flex: none; flex-direction: row; justify-content: center; padding: 6px 10px; }
 .has-view .search-rail-label { writing-mode: horizontal-tb; transform: none; }
 .search-hidden.has-view .col-search > .view-panel { flex: 1 1 100%; }
+/* Metrics folds like Card Search: collapsed to a summary line, or hidden behind a rail (wide screens). */
+.metrics-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; padding: 6px 2px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.metrics-summary:hover b { color: var(--accent); }
+.metrics-rail .legal-dot { flex: none; }
+@media (min-width: 901px) {
+  .details-panel.collapsed .metrics-body { display: none; }
+  .details-panel.collapsed .panel-head { margin-bottom: 0; }
+  .col > .details-panel.collapsed { height: auto; }
+}
+@media (max-width: 900px) { .metrics-summary { display: none; } }
+@media (min-width: 1401px) {
+  .col-details > .search-rail.metrics-rail { height: var(--col-h); width: 100%; flex-direction: column; padding: 12px 0; }
+  .col-details > .metrics-rail .search-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .deck-workspace.metrics-hidden { grid-template-columns: minmax(360px, 1.15fr) minmax(360px, 1fr) 44px; }
+  .deck-workspace.metrics-hidden.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(360px, 1fr) 44px; }
+  .deck-workspace.metrics-hidden.search-hidden.has-view { grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.1fr) 44px; }
+}
+/* Narrower screens put Metrics under the deck list, so its rail lies flat there. */
+@media (max-width: 1400px) {
+  .col-details > .search-rail.metrics-rail { width: 100%; flex-direction: row; justify-content: center; padding: 8px; }
+  .col-details > .metrics-rail .search-rail-label { writing-mode: horizontal-tb; transform: none; }
+}
 /* Inline card details in the view panel: one column when narrow, two when there's room. */
 .card-view-inline .card-modal { grid-template-columns: 1fr; gap: 12px; }
 .card-view-inline .card-modal-image .card-img-large { max-width: 250px; cursor: grab; }
@@ -551,6 +573,9 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .commander-identity { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .commander-identity .label { margin: 0; color: var(--on-art-2); }
 .commander-empty { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.commander-empty.clickable { cursor: pointer; border-radius: inherit; transition: background-color 0.15s; }
+.commander-empty.clickable:hover { background: color-mix(in srgb, var(--gold, #d4a72c) 10%, transparent); }
+.commander-empty.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .board-tabs { display: flex; gap: 4px; align-items: center; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
 .tab { padding: 7px 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font-weight: 550; margin-bottom: -1px; }
@@ -790,7 +815,13 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .edhrec-table { table-layout: fixed; margin-bottom: 6px; }
 .edhrec-table th:nth-child(2), .edhrec-table td:nth-child(2) { width: 52px; }
 .edhrec-table th:nth-child(3), .edhrec-table td:nth-child(3) { width: 62px; }
-.edhrec-table th:nth-child(4), .edhrec-table td:nth-child(4) { width: 36px; text-align: right; }
+.edhrec-table th:nth-child(4), .edhrec-table td:nth-child(4) { width: 64px; text-align: right; }
+.edhrec-table th:nth-child(5), .edhrec-table td:nth-child(5) { width: 36px; text-align: right; }
+.edhrec-price { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--bg-2); color: var(--text-2); font-size: var(--fs-tiny); line-height: 1.6; }
+/* "Show all" grows the list to about 14 rows, then it scrolls inside this box with the header kept on top. */
+.edhrec-scroll { max-height: 440px; overflow-y: auto; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+.edhrec-scroll .edhrec-table { margin-bottom: 0; }
+.edhrec-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-top: 2px; }
 .edhrec-table td .truncate { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edhrec-table .mini-btn { position: static; }
 .producer-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }

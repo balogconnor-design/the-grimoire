@@ -17,6 +17,7 @@ import { Collapsible } from './Collapsible';
 import { WinRateSection } from './WinRate';
 import { CardModal } from './CardModal';
 import { useToast } from './Toast';
+import { Chevron } from './SearchPanel';
 import { useGlobalTags, usePool, usePriceSkips } from '../lib/hooks';
 import { ownedPriceSkips, planAllocation, releaseAllocation } from '../lib/ownership';
 import { collectionT, useSettings } from '../lib/store';
@@ -29,9 +30,15 @@ interface Props {
   validation: Validation;
   filter: DeckFilter;
   setFilter: (f: DeckFilter) => void;
+  /** Collapsed keeps the header and a one-line summary; hidden is the page's slim rail. */
+  mode?: MetricsMode;
+  onMode?: (m: MetricsMode) => void;
 }
 
-export function DeckDetails({ deck, validation, filter, setFilter }: Props) {
+export type MetricsMode = 'expanded' | 'collapsed' | 'hidden';
+
+export function DeckDetails({ deck, validation, filter, setFilter, mode = 'expanded', onMode }: Props) {
+  const collapsed = mode === 'collapsed';
   const fmt = getFormat(deck.format);
   const main = useMemo(() => boardEntries(deck, 'main'), [deck]);
   const toast = useToast();
@@ -69,13 +76,35 @@ export function DeckDetails({ deck, validation, filter, setFilter }: Props) {
   };
 
   return (
-    <aside className="panel details-panel">
+    <aside className={`panel details-panel ${collapsed ? 'collapsed' : ''}`}>
       <div className="panel-head">
         <h2>Metrics</h2>
-        <span className={`legal-badge ${validation.legal ? 'ok' : 'bad'}`}>
-          {validation.legal ? '✓ Legal' : '⚠ Not legal yet'}
+        <span className="panel-head-tools">
+          <span className={`legal-badge ${validation.legal ? 'ok' : 'bad'}`}>
+            {validation.legal ? '✓ Legal' : '⚠ Not legal yet'}
+          </span>
+          {onMode && !collapsed && (
+            <button type="button" className="icon-btn sm search-mode-btn" onClick={() => onMode('collapsed')} title="Collapse Metrics to a one-line summary" aria-label="Collapse Metrics"><Chevron dir="up" /></button>
+          )}
+          {onMode && collapsed && (
+            <>
+              <button type="button" className="icon-btn sm search-mode-btn" onClick={() => onMode('expanded')} title="Expand Metrics" aria-label="Expand Metrics"><Chevron dir="down" /></button>
+              <button type="button" className="icon-btn sm search-mode-btn" onClick={() => onMode('hidden')} title="Hide Metrics for more room" aria-label="Hide Metrics"><Chevron dir="right" /></button>
+            </>
+          )}
         </span>
       </div>
+
+      {/* Collapsed (wide screens only, see .details-panel.collapsed): this line stands in for the sections. */}
+      {collapsed && (
+        <button type="button" className="metrics-summary" onClick={() => onMode?.('expanded')} title="Expand Metrics">
+          <span><span className="muted">Avg MV</span> <b>{averageMV(main).toFixed(2)}</b></span>
+          <span><span className="muted">Price</span> <b>{formatUSD(boardPrice(deck, 'main', skips))}</b></span>
+          <span><span className="muted">Requirements</span> <b>{validation.requirements.filter((r) => r.ok).length}/{validation.requirements.length}</b></span>
+        </button>
+      )}
+
+      <div className="metrics-body">
 
       <Collapsible title={`${fmt.name} requirements`} titleHint={fmt.description} auto={!validation.legal}
         closedMeta={`${validation.requirements.filter((r) => r.ok).length}/${validation.requirements.length} met`}>
@@ -134,6 +163,7 @@ export function DeckDetails({ deck, validation, filter, setFilter }: Props) {
       <ManaProducers deck={deck} filter={filter} setFilter={setFilter} onView={setViewing} />
       <TypeBreakdown deck={deck} filter={filter} setFilter={setFilter} />
       <DrawOdds deck={deck} filter={filter} setFilter={setFilter} />
+      </div>
       {viewing && <CardModal card={viewing.card} deckId={deck.id} entryUid={viewing.uid} onClose={() => setViewing(null)} />}
     </aside>
   );

@@ -1,5 +1,5 @@
 import { entrySorter, groupByColors, SORT_OPTIONS, type SortBy } from '../lib/deckGroups';
-import { useEffect, useMemo, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Board, Card, Deck, DeckEntry, DeckFilter, TypeCategory } from '../types';
 import { getFormat } from '../lib/formats';
 import {
@@ -33,6 +33,8 @@ interface Props {
   setFilter: (f: DeckFilter) => void;
   board: Board;
   setBoard: (b: Board) => void;
+  /** Click on the empty commander banner: open Card Search on "Find a commander". */
+  onFindCommander?: () => void;
 }
 
 const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Maybeboard' };
@@ -77,7 +79,7 @@ function readGroupBy(): GroupBy {
   }
 }
 
-export function DeckList({ deck, validation, filter, setFilter, board, setBoard }: Props) {
+export function DeckList({ deck, validation, filter, setFilter, board, setBoard, onFindCommander }: Props) {
   const fmt = getFormat(deck.format);
   const [dragOver, setDragOver] = useState(false);
   const [dragTab, setDragTab] = useState<Board | null>(null);
@@ -445,10 +447,16 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard 
               </div>
             </>
           ) : (
-            <div className="commander-empty">
+            <div className={`commander-empty ${onFindCommander ? 'clickable' : ''}`}
+              {...(onFindCommander ? {
+                role: 'button', tabIndex: 0, title: 'Find a commander in Card Search',
+                onClick: onFindCommander,
+                onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFindCommander(); } },
+              } : {})}>
               <span className="commander-label">★ No commander selected</span>
               <span className="muted small">
-                Drag a legendary creature here from search or the deck list, open it and click <b>Set as Commander</b>, or use ★ on a deck row.
+                {onFindCommander && <><b>Click here to find one</b> (the first card you add becomes your commander), or drag</>}
+                {!onFindCommander && 'Drag'} a legendary creature here from search or the deck list, open it and click <b>Set as Commander</b>, or use ★ on a deck row.
                 Its color identity will then limit search results and basic lands.
               </span>
             </div>

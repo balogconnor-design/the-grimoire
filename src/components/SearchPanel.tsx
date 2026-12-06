@@ -8,7 +8,7 @@ import { AdvancedSearch } from './AdvancedSearch';
 import { TagBrowser } from './TagBrowser';
 import { getFormat } from '../lib/formats';
 import { deckIdentity } from '../lib/rules';
-import { addCard } from '../lib/actions';
+import { addCard, armCommanderPick, disarmCommanderPick } from '../lib/actions';
 import { appendResults, hybridMore, hybridSearch } from '../lib/search';
 import { useSubjects } from '../lib/hooks';
 import { CardModal } from './CardModal';
@@ -36,8 +36,11 @@ const BOARD_NAME: Record<Board, { full: string; short: string }> = {
 /** Card search on the deck page. The + button and drag and drop add to the board shown in the deck list. */
 export type SearchMode = 'expanded' | 'collapsed' | 'hidden';
 
-export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode }: {
+export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode, findCommanderRequest, onFindCommanderDone }: {
   deck: Deck; board?: Board;
+  /** Set by the page when the empty commander banner is clicked: run "Find a commander", then call onFindCommanderDone. */
+  findCommanderRequest?: boolean;
+  onFindCommanderDone?: () => void;
   /** Collapsed keeps just the search bar and the first row of buttons; searching expands it again. */
   mode?: Exclude<SearchMode, 'hidden'>;
   onMode?: (m: SearchMode) => void;
@@ -95,6 +98,7 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode }:
     expand();
     const q = [base.trim(), fav ? 'is:fav' : ''].filter(Boolean).join(' ');
     if (!q && !extra.trim()) return;
+    disarmCommanderPick(deck.id); // a new search ends a commander pick (findCommander arms it again)
     lastRun.current = { base, fav, sortBy };
     setShowTags(false);
     setLoading(true);
@@ -138,14 +142,24 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode }:
     setQuery('is:commander');
     void run('is:commander', constraintsFor(false, useLegal));
     if (lastRun.current) lastRun.current.commanderSearch = true;
+    // The first card added from here on (+, drag and drop, the card window) becomes the commander.
+    armCommanderPick(deck.id);
   };
+  const findRef = useRef(findCommander);
+  findRef.current = findCommander;
+  useEffect(() => {
+    if (!findCommanderRequest) return;
+    findRef.current();
+    onFindCommanderDone?.();
+  }, [findCommanderRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => disarmCommanderPick(deck.id), [deck.id]);
 
   /** Run the search on screen again with these filters (nothing happens before a first search). */
   const rerun = (withIdentity: boolean, legal: boolean) => {
     const last = lastRun.current;
     if (!last) return;
     void run(last.base, last.commanderSearch ? constraintsFor(false, legal) : constraintsFor(withIdentity, legal), last.fav, last.sortBy);
-    if (last.commanderSearch && lastRun.current) lastRun.current.commanderSearch = true;
+    if (last.commanderSearch && lastRun.current) { lastRun.current.commanderSearch = true; armCommanderPick(deck.id); }
   };
   const toggleIdentity = (on: boolean) => { setUseIdentity(on); rerun(on, useLegal); };
   const toggleLegal = (on: boolean) => { setUseLegal(on); rerun(useIdentity, on); };
@@ -352,8 +366,8 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode }:
 }
 
 /** A small chevron icon pointing the way the panel moves. */
-export function Chevron({ dir }: { dir: 'up' | 'down' | 'left' }) {
-  const d = dir === 'up' ? 'M4 10l4-4 4 4' : dir === 'down' ? 'M4 6l4 4 4-4' : 'M10 4l-4 4 4 4';
+export function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
+  const d = dir === 'up' ? 'M4 10l4-4 4 4' : dir === 'down' ? 'M4 6l4 4 4-4' : dir === 'left' ? 'M10 4l-4 4 4 4' : 'M6 4l4 4-4 4';
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );
