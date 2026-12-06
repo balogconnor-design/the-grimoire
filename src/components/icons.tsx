@@ -36,6 +36,8 @@ export {
   Maximize2 as FocusIcon,
   Menu as MenuIcon,
   Minimize2 as UnfocusIcon,
+  Ellipsis as MoreIcon,
+  GitCompareArrows as CompareIcon,
   Pencil as EditIcon,
   Pin as PinIcon,
   Radiation as RadiationIcon,
