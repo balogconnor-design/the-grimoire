@@ -57,10 +57,13 @@ export function SplitBoard({ deck, board, sortBy, priceSkips }: {
   };
 
   return (
-    <div className={`split-board ${over ? 'drop-on' : ''}`} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
+    <div className={`split-board split-${board} ${over ? 'drop-on' : ''}`} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
       onMouseLeave={hideArt} aria-label={BOARD_LABEL[board]}>
       <div className="split-board-head">
-        <span className="split-board-title">{BOARD_LABEL[board]}</span>
+        <span className="split-board-title">
+          {BOARD_LABEL[board]}
+          <span className="split-board-note">{board === 'maybe' ? 'Ideas · not in the deck' : 'Outside the main deck'}</span>
+        </span>
         <span className="group-count">{boardCount(deck, board)}</span>
         <span className="group-price">{formatUSD(boardPrice(deck, board, priceSkips))}</span>
       </div>

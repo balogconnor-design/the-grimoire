@@ -673,10 +673,16 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .deck-groups.cols > .deck-group { break-inside: avoid; }
 .deck-groups.cols { overflow-x: visible; }
 .deck-board-area.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.deck-groups.drop-on, .split-board.drop-on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-sm); }
-.split-board { border-left: 1px solid var(--border); padding-left: 14px; min-height: 160px; }
-.split-board-head { display: flex; align-items: center; gap: 10px; padding: 4px 0 6px; border-bottom: 1px solid var(--border); margin-bottom: 4px; font-weight: 650; }
-.split-board-head .split-board-title { flex: 1; }
+.deck-groups.drop-on, .split-board.drop-on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+.deck-groups.drop-on { border-radius: var(--radius-sm); }
+/* The second board is its own tinted card, so it never reads as part of the main deck. */
+.split-board { min-height: 160px; padding: 10px 12px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.split-board.split-maybe { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); background: color-mix(in srgb, var(--gold) 6%, var(--panel)); }
+.split-board-head { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 6px; font-weight: 650; }
+.split-board-head .split-board-title { flex: 1; display: flex; flex-direction: column; gap: 1px; text-transform: uppercase; letter-spacing: 0.05em; font-size: var(--fs-small); }
+.split-maybe .split-board-title { color: var(--gold); }
+.split-side .split-board-title { color: var(--accent); }
+.split-board-note { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: var(--fs-tiny); color: var(--muted); }
 .split-board .empty { padding: 18px 4px; }
 .icon-btn.sm.deck-layout-btn { display: inline-grid; place-items: center; line-height: 1; width: 30px; height: 28px; color: var(--text-2); border: 1px solid var(--border); }
 .icon-btn.sm.deck-layout-btn:hover { color: var(--text); border-color: var(--accent); }
