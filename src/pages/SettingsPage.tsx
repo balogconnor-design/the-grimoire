@@ -5,6 +5,7 @@ import { FORMATS } from '../lib/formats';
 import { AlertToggles } from '../components/Inbox';
 import { CHECK_EVERY, KEEP_NOTIFICATIONS_DAYS, runAlertCheck, simulateCrossing } from '../lib/alerts';
 import { isNativeApp, isPortable, updatesInApp } from '../lib/device';
+import { useScreen, type LayoutTier } from '../lib/screen';
 import { notificationPermission, requestNotificationPermission, type Permission } from '../lib/systemNotify';
 import { checkForUpdate, newestUpdate, RELEASES_PAGE } from '../lib/updates';
 import { notificationsT, setSettings, useSettings, type Settings } from '../lib/store';
@@ -27,6 +28,7 @@ const SECTIONS: { id: string; title: string; Body: () => ReactNode }[] = [
   { id: 'updates', title: 'Updates', Body: Updates },
   { id: 'data-sources', title: 'Card data', Body: DataSources },
   { id: 'backup', title: 'Backup', Body: Backup },
+  { id: 'screen', title: 'Screen', Body: Screen },
 ];
 
 export function SettingsPage() {
@@ -334,5 +336,35 @@ function Backup() {
       <button className="btn btn-sm btn-primary" onClick={() => setOpen(true)}>Back up or restore…</button>
       {open && <BackupModal initialTab="backup" onClose={() => setOpen(false)} />}
     </div>
+  );
+}
+
+// ---------- Screen ----------
+
+const TIER_NAMES: Record<LayoutTier, string> = {
+  phone: 'Phone',
+  'fold-portrait': 'Fold, upright',
+  'fold-landscape': 'Fold, sideways',
+  tablet: 'Tablet / small window',
+  desktop: 'Desktop',
+};
+
+/** Live screen numbers as this app sees them (browsers zoom differently, so the app's own view is the one that counts). */
+function Screen() {
+  const s = useScreen();
+  const rows: [string, string][] = [
+    ['Layout size', `${s.width} × ${s.height} px`],
+    ['Pixel density', `${Math.round(s.dpr * 1000) / 1000}×`],
+    ['Screen pixels', `${s.physicalWidth} × ${s.physicalHeight}`],
+    ['Orientation', s.orientation === 'portrait' ? 'Upright' : 'Sideways'],
+    ['Layout', TIER_NAMES[s.tier]],
+  ];
+  return (
+    <>
+      <p className="muted small">What this app sees right now. It updates as you turn, fold or unfold the phone. Near-square screens, like a Galaxy Z Fold's inner screen, get the Fold layout.</p>
+      <dl className="screen-info" aria-label="Screen information">
+        {rows.map(([k, v]) => <div key={k}><dt className="muted small">{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+    </>
   );
 }

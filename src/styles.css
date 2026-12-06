@@ -1882,3 +1882,65 @@ button.sb-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 
 @keyframes fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .modal, .modal-backdrop { animation: none; } }
+
+/* ---------- Settings → Screen (live layout size, src/lib/screen.ts) ---------- */
+.screen-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin: 10px 0 0; }
+.screen-info dt { margin: 0; }
+.screen-info dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Fold layout: near-square screens such as a Galaxy Z Fold's inner display ----------
+   src/lib/screen.ts sets <html data-layout="fold-portrait|fold-landscape"> for 600–1100 px wide screens
+   between 2:3 and 3:2. These rules win over the width breakpoints above, whichever side of 900 px the
+   screen falls on (the Fold's width depends on its Screen zoom setting). */
+.fold-tabs { display: none; }
+html[data-layout^="fold"] .nav-link { white-space: nowrap; }
+
+/* The deck header fits on one row (Notes, History, Export and the deck status are in the ⋯ menu, deck tags behind a button). */
+html[data-layout^="fold"] .deck-header { gap: 8px; padding: 6px 12px; flex-wrap: nowrap; }
+html[data-layout^="fold"] .deck-header > .btn-ghost { padding-left: 6px; padding-right: 6px; }
+html[data-layout^="fold"] .deck-name-input { flex: 1 1 80px; min-width: 80px; font-size: var(--fs-sub); padding: 3px 6px; }
+html[data-layout^="fold"] .deck-header > select { max-width: 150px; }
+html[data-layout^="fold"] .header-stats { gap: 8px; }
+html[data-layout^="fold"] .header-actions { flex-wrap: nowrap; }
+html[data-layout^="fold"] .deck-tags-btn.on { border-color: var(--accent); color: var(--text); }
+html[data-layout^="fold"] .deck-tags-row { padding: 6px 12px; }
+
+/* Upright: the phone tabs, using the extra width. */
+html[data-layout="fold-portrait"] .deck-back-label { display: none; }
+html[data-layout="fold-portrait"] .mobile-tabs { padding-top: 6px; }
+html[data-layout="fold-portrait"] .deck-workspace { padding: 8px 10px; }
+html[data-layout="fold-portrait"] .details-panel .metrics-body { columns: 2; column-gap: 22px; }
+html[data-layout="fold-portrait"] .details-panel .metrics-body > * { break-inside: avoid; }
+/* Half-width Metrics columns: tables drop their little percentage bars to fit (the percentages stay). */
+html[data-layout="fold-portrait"] .details-panel .metrics-body .pct-cell { min-width: 0; }
+html[data-layout="fold-portrait"] .details-panel .metrics-body .pct-bar { display: none; }
+html[data-layout="fold-portrait"] .results-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+html[data-layout="fold-portrait"] .entry-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* Sideways: Card Search on the left; Deck and Metrics share the right column (.fold-tabs). Both columns
+   fill the screen under the top bar and scroll on their own. */
+html[data-layout="fold-landscape"] .mobile-tabs { display: none; }
+html[data-layout="fold-landscape"] .deck-workspace {
+  --col-h: calc(100dvh - var(--topbar-h) - 20px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); grid-template-areas: 'search deck';
+  gap: 10px; padding: 10px;
+}
+html[data-layout="fold-landscape"] .deck-workspace.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(0, 1fr); }
+html[data-layout="fold-landscape"] .deck-workspace.search-hidden.has-view { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); }
+html[data-layout="fold-landscape"] .deck-workspace .col-search,
+html[data-layout="fold-landscape"] .deck-workspace .col-deck,
+html[data-layout="fold-landscape"] .deck-workspace .col-details {
+  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+  height: var(--col-h); position: sticky; top: calc(var(--topbar-h) + 10px); align-self: start;
+}
+html[data-layout="fold-landscape"] .deck-workspace .col-details { grid-area: deck; }
+html[data-layout="fold-landscape"] .deck-workspace.show-details .col-deck,
+html[data-layout="fold-landscape"] .deck-workspace:not(.show-details) .col-details { display: none; }
+html[data-layout="fold-landscape"] .deck-workspace .col > .panel,
+html[data-layout="fold-landscape"] .deck-workspace .col-search > .panel { height: auto; max-height: none; flex: 1 1 0; min-height: 0; overflow-y: auto; position: static; }
+html[data-layout="fold-landscape"] .deck-workspace .col-search > .search-panel.collapsed { flex: none; }
+html[data-layout="fold-landscape"] .deck-workspace .col-deck .panel-controls { position: sticky; top: -14px; }
+html[data-layout="fold-landscape"] .deck-workspace .search-rail { flex-direction: column; justify-content: flex-start; padding: 12px 0; height: 100%; }
+html[data-layout="fold-landscape"] .deck-workspace .search-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+html[data-layout="fold-landscape"] .fold-tabs { display: flex; gap: 4px; flex: none; }
+html[data-layout="fold-landscape"] .fold-tabs .tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
