@@ -1815,3 +1815,65 @@ test('win-rate tracker: play a deck in the life tracker, pass turns, record the 
   await metrics.locator('.detail-section', { hasText: 'Win rate' }).screenshot({ path: 'test-results/winrate-metrics.png' });
   expect(errors).toEqual([]);
 });
+
+// Galaxy Z Fold inner screen (src/lib/screen.ts): near-square screens get their own deck page layout.
+test.describe('Fold inner screen, upright', () => {
+  test.use({ viewport: { width: 704, height: 880 } });
+  test('deck page: one-row header, actions and status in the menu, tags behind a button, Settings shows the screen', async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'fold-portrait');
+    await createDeck(page, 'Fold Upright');
+    // The header is one row; Notes, History, Export and the status are in the ⋯ menu.
+    const header = page.locator('.deck-header');
+    expect((await header.boundingBox())!.height).toBeLessThan(70);
+    await expect(header.getByRole('button', { name: 'History' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'More deck actions' }).click();
+    await page.getByRole('menuitem', { name: 'Mark finished' }).click();
+    await page.getByRole('button', { name: 'More deck actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Mark in progress' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'History' }).click();
+    await expect(page.locator('.modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Deck tags open from the header.
+    await expect(page.locator('.deck-tags-row')).toHaveCount(0);
+    await header.getByRole('button', { name: 'Tags' }).click();
+    await expect(page.locator('.deck-tags-row')).toBeVisible();
+    // The phone tabs stay, and nothing runs off the side.
+    await expect(page.locator('.mobile-tabs')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.goto('/#/settings');
+    await expect(page.getByLabel('Screen information')).toContainText('704 × 880 px');
+    await expect(page.getByLabel('Screen information')).toContainText('Fold, upright');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Fold inner screen, sideways', () => {
+  test.use({ viewport: { width: 860, height: 640 } }); // under 900 px wide: the Fold layout still wins over the phone one
+  test('deck page: Card Search beside the deck, Deck and Metrics tabs, columns fill the screen', async ({ page }) => {
+    const errors = watchErrors(page);
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'fold-landscape');
+    await createDeck(page, 'Fold Sideways');
+    await expect(page.locator('.mobile-tabs')).toBeHidden();
+    const search = page.locator('.col-search');
+    const deckCol = page.locator('.col-deck');
+    await expect(search).toBeVisible();
+    await expect(deckCol).toBeVisible();
+    const s = (await search.boundingBox())!;
+    const d = (await deckCol.boundingBox())!;
+    expect(d.x).toBeGreaterThan(s.x + s.width - 1); // side by side
+    expect(d.height).toBeGreaterThan(500); // fills the screen under the top bar
+    // Metrics replaces the deck list in the right column; Card Search stays.
+    const tabs = deckCol.locator('.fold-tabs');
+    await tabs.getByRole('tab', { name: /Metrics/ }).click();
+    await expect(page.locator('.col-details .details-panel')).toBeVisible();
+    await expect(deckCol).toBeHidden();
+    await expect(search).toBeVisible();
+    await page.locator('.col-details .fold-tabs').getByRole('tab', { name: /Deck/ }).click();
+    await expect(deckCol).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  });
+});

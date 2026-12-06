@@ -34,8 +34,9 @@ import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
 import { DeckToCollectionModal } from '../components/AddCardsModal';
 import { DeckNotesModal } from '../components/DeckNotes';
-import { BackIcon, TrashIcon, CompareIcon, UploadIcon, CollectionIcon } from '../components/icons';
+import { BackIcon, TrashIcon, CompareIcon, UploadIcon, CollectionIcon, EditIcon, UndoIcon, DownloadIcon, CheckIcon } from '../components/icons';
 import { MenuButton } from '../components/MenuButton';
+import { isFoldTier, useLayoutTier } from '../lib/screen';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -53,6 +54,14 @@ export function DeckPage({ id }: { id: string }) {
   // Compare window: open with an optional starting B side ('snap:<id>' / 'deck:<id>').
   const [compare, setCompare] = useState<{ initial?: string } | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('deck');
+  // Near-square screens (Galaxy Z Fold inner display, src/lib/screen.ts): a one-row header with deck
+  // tags behind a button; sideways, Card Search stays on the left and Deck / Metrics share the right column.
+  const tier = useLayoutTier();
+  const fold = isFoldTier(tier);
+  const foldWide = tier === 'fold-landscape';
+  const [tagsOpen, setTagsOpen] = useState(false);
+  // Sideways, Card Search is always on screen: a request to show it leaves the right column on the deck.
+  const shownTab: MobileTab = foldWide && mobileTab === 'search' ? 'deck' : mobileTab;
   // Card Search can be hidden to give the deck list and Metrics more room (remembered in this browser).
   const [searchMode, setSearchModeState] = useState<SearchMode>(() => {
     try {
@@ -155,10 +164,21 @@ export function DeckPage({ id }: { id: string }) {
     if (f.cmc != null || f.type || f.color) setMobileTab('deck');
   };
 
+  // Fold, sideways: Deck and Metrics share the right column, switched by these tabs.
+  const foldTabs = foldWide && (
+    <nav className="fold-tabs" role="tablist" aria-label="Deck or Metrics">
+      {(['deck', 'details'] as MobileTab[]).map((t) => (
+        <button key={t} role="tab" aria-selected={shownTab === t} className={`tab ${shownTab === t ? 'active' : ''}`} onClick={() => setMobileTab(t)}>
+          {t === 'deck' ? `Deck (${count})` : <>Metrics <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} aria-hidden /></>}
+        </button>
+      ))}
+    </nav>
+  );
+
   return (
-    <div className="deck-page">
+    <div className={`deck-page${fold ? ' fold' : ''}`}>
       <header className="deck-header">
-        <button className="btn btn-ghost" onClick={() => navigate('/')}><BackIcon /> Library</button>
+        <button className="btn btn-ghost deck-back" onClick={() => navigate('/')} aria-label="Library"><BackIcon /> <span className="deck-back-label">Library</span></button>
         <FavStar on={!!deck.favorite} onToggle={() => toggleDeckFavorite(deck.id)} size="md" label="favorite deck" />
         <input
           className="deck-name-input" value={deck.name} aria-label="Deck name"
@@ -175,7 +195,7 @@ export function DeckPage({ id }: { id: string }) {
             </optgroup>
           ))}
         </select>
-        <div className="status-toggle" role="radiogroup" aria-label="Deck status">
+        {!fold && <div className="status-toggle" role="radiogroup" aria-label="Deck status">
           {(['in-progress', 'finished'] as const).map((s) => (
             <button
               key={s} role="radio" aria-checked={deck.status === s}
@@ -185,7 +205,7 @@ export function DeckPage({ id }: { id: string }) {
               {s === 'in-progress' ? 'In progress' : 'Finished'}
             </button>
           ))}
-        </div>
+        </div>}
         <div className="header-stats">
           <span className={`header-count ${fmt.exact && count === fmt.deckSize ? 'done' : ''} ${fmt.exact && count > fmt.deckSize ? 'over' : ''}`}>
             {count}/{fmt.deckSize}
@@ -194,9 +214,16 @@ export function DeckPage({ id }: { id: string }) {
           <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Deck is legal' : 'Deck has issues — see Metrics'} />
         </div>
         <div className="header-actions">
-          <button className={`btn btn-sm notes-btn ${deck.notes ? 'has-notes' : ''}`} onClick={() => setNotes(true)} title={deck.notes ? 'Your notes for this deck' : 'Write notes for this deck'}>Notes</button>
-          <button className="btn btn-sm" onClick={() => setHistory(true)} title="Changelog and snapshots">History</button>
-          <button className="btn btn-sm" onClick={() => setIe('export')}>Export</button>
+          {fold && (
+            <button className={`btn btn-sm deck-tags-btn ${tagsOpen ? 'on' : ''}`} onClick={() => setTagsOpen((o) => !o)} aria-expanded={tagsOpen} title="Deck tags">
+              Tags{deck.tags?.length ? ` (${deck.tags.length})` : ''}
+            </button>
+          )}
+          {!fold && <>
+            <button className={`btn btn-sm notes-btn ${deck.notes ? 'has-notes' : ''}`} onClick={() => setNotes(true)} title={deck.notes ? 'Your notes for this deck' : 'Write notes for this deck'}>Notes</button>
+            <button className="btn btn-sm" onClick={() => setHistory(true)} title="Changelog and snapshots">History</button>
+            <button className="btn btn-sm" onClick={() => setIe('export')}>Export</button>
+          </>}
           {confirmDelete ? (
             <span className="header-confirm" role="group" aria-label="Confirm delete">
               <span className="small">Delete this deck?</span>
@@ -205,7 +232,16 @@ export function DeckPage({ id }: { id: string }) {
             </span>
           ) : (
             <MenuButton label="More deck actions" items={[
-              { label: 'Compare', icon: <CompareIcon />, title: 'Compare with a snapshot or another deck', onSelect: () => setCompare({}) },
+              // Fold layout: Notes, History and Export move in here to keep the header to one row.
+              ...(fold ? [
+                { label: deck.notes ? 'Notes ●' : 'Notes', icon: <EditIcon />, title: deck.notes ? 'Your notes for this deck' : 'Write notes for this deck', onSelect: () => setNotes(true) },
+                { label: 'History', icon: <UndoIcon />, title: 'Changelog and snapshots', onSelect: () => setHistory(true) },
+                { label: 'Export', icon: <DownloadIcon />, title: 'Export this deck', onSelect: () => setIe('export') },
+                deck.status === 'finished'
+                  ? { label: 'Mark in progress', icon: <EditIcon />, title: 'This deck is marked finished', onSelect: () => updateDeck(deck.id, (d) => { d.status = 'in-progress'; }) }
+                  : { label: 'Mark finished', icon: <CheckIcon />, title: 'This deck is in progress', onSelect: () => updateDeck(deck.id, (d) => { d.status = 'finished'; }) },
+              ] : []),
+              { label: 'Compare', separated: fold, icon: <CompareIcon />, title: 'Compare with a snapshot or another deck', onSelect: () => setCompare({}) },
               { label: 'Import', icon: <UploadIcon />, title: 'Add cards from a pasted list or file', onSelect: () => setIe('import') },
               { label: 'Add to collection', icon: <CollectionIcon />, title: "Add this deck's cards to your collection", onSelect: () => setToCollection(true) },
               { label: 'Delete deck…', icon: <TrashIcon />, danger: true, separated: true, onSelect: () => setConfirmDelete(true) },
@@ -213,13 +249,13 @@ export function DeckPage({ id }: { id: string }) {
           )}
         </div>
       </header>
-      <div className="deck-tags-row">
+      {(!fold || tagsOpen) && <div className="deck-tags-row">
         <span className="label">▣ Deck tags</span>
         <TagEditor
           scope="deck" tags={deck.tags ?? []} onChange={(t) => setDeckTags(deck.id, t)} placeholder="Add deck tag… (cedh, budget, tribal)"
           suggestions={[{ label: 'Your deck tags', tags: allDeckTags }]}
         />
-      </div>
+      </div>}
 
       <nav className="mobile-tabs">
         {(['search', 'deck', 'details'] as MobileTab[]).map((t) => (
@@ -229,7 +265,7 @@ export function DeckPage({ id }: { id: string }) {
         ))}
       </nav>
 
-      <div className={`deck-workspace show-${mobileTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} ${viewRight ? 'view-right' : ''} ${hasViewRight ? 'has-view-right' : ''} view-${view.mode}`}>
+      <div className={`deck-workspace show-${shownTab} search-${searchMode} metrics-${metricsMode} ${hasView ? 'has-view' : ''} ${viewRight ? 'view-right' : ''} ${hasViewRight ? 'has-view-right' : ''} view-${view.mode}`}>
         <div className="col col-search" ref={searchColRef}>
           {searchHidden ? (
             <button type="button" className="search-rail" onClick={() => setSearchMode('collapsed')} title="Show Card Search" aria-label="Show Card Search">
@@ -239,10 +275,11 @@ export function DeckPage({ id }: { id: string }) {
             findCommanderRequest={findCommander} onFindCommanderDone={() => setFindCommander(false)} />}
           {!viewRight && viewPanel}
         </div>
-        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander}
+        <div className="col col-deck">{foldTabs}<DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander}
           focus={{ on: focusOn, toggle: toggleFocus }} /></div>
         <div className="col col-details">
-          {metricsMode === 'hidden' ? (
+          {foldTabs}
+          {foldWide ? <DeckDetails deck={deck} validation={validation} filter={filter} setFilter={setFilterAndShow} /> : metricsMode === 'hidden' ? (
             <button type="button" className="search-rail metrics-rail" onClick={() => setMetricsMode('collapsed')} title="Show Metrics" aria-label="Show Metrics">
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4l-4 4 4 4" /></svg><span className="search-rail-label">Metrics</span>
               <span className={`legal-dot ${validation.legal ? 'ok' : 'bad'}`} title={validation.legal ? 'Legal' : 'Not legal yet'} />
