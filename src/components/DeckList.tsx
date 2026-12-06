@@ -1,5 +1,5 @@
 import { entrySorter, groupByColors, SORT_OPTIONS, type SortBy } from '../lib/deckGroups';
-import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Board, Card, Deck, DeckEntry, DeckFilter, TypeCategory } from '../types';
 import { getFormat } from '../lib/formats';
 import {
@@ -20,7 +20,9 @@ import { FavStar, TagList, SCOPE_META, type TagScope } from './TagEditor';
 import { useToast } from './Toast';
 import { hideArt, hoverArt, hoverArtProps } from './HoverArt';
 import { pinOnRightClick } from '../lib/viewPanel';
-import { ENTRY_DRAG, isCardDrag, isEntryDrag, readCardDrag } from '../lib/dnd';
+import { ENTRY_DRAG, isCardDrag, isEntryDrag, readCardDrag, readEntryDrag } from '../lib/dnd';
+import { BOARD_LABEL, SplitBoard } from './SplitBoard';
+import { useSettings } from '../lib/store';
 import { ManageScryfallTags } from './ScryfallTagSettings';
 import { useScryfallTags, useScryfallTagStatus } from '../lib/scryfallTags';
 import { defaultGroupTags, entryTags, groupByManaValue, groupByTag, mainGroup, OTHER_GROUP } from '../lib/deckTags';
@@ -35,9 +37,16 @@ interface Props {
   setBoard: (b: Board) => void;
   /** Click on the empty commander banner: open Card Search on "Find a commander". */
   onFindCommander?: () => void;
+  /** Focus the deck: hide Card Search and Metrics to their rails, and put them back (desktop). */
+  focus?: { on: boolean; toggle: () => void };
 }
 
-const BOARD_LABEL: Record<Board, string> = { main: 'Main', side: 'Sideboard', maybe: 'Maybeboard' };
+/** Wide deck lists: List view groups flow into columns at least this wide (up to 3). */
+const COLUMN_MIN = 430;
+/** The second board shows beside Main once the deck list is at least this wide. */
+const SPLIT_MIN = 1000;
+const SPLIT_KEY = 'grimoire.deckSplit';
+const SPLIT_BOARD_KEY = 'grimoire.deckSplitBoard';
 
 type GroupBy = 'type' | 'tag' | 'mv' | 'identity' | 'color' | 'none';
 const GROUP_BY_KEY = 'grimoire.deckGroupBy';
@@ -79,8 +88,37 @@ function readGroupBy(): GroupBy {
   }
 }
 
-export function DeckList({ deck, validation, filter, setFilter, board, setBoard, onFindCommander }: Props) {
+export function DeckList({ deck, validation, filter, setFilter, board, setBoard, onFindCommander, focus }: Props) {
   const fmt = getFormat(deck.format);
+  const settings = useSettings();
+
+  // The panel's width decides whether columns and the side-by-side board are possible.
+  const panelRef = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Side-by-side: Main on the left (two thirds), the Sideboard or Maybeboard on the right. Remembered in this browser.
+  const [splitOn, setSplitOnState] = useState(() => { try { return localStorage.getItem(SPLIT_KEY) === '1'; } catch { return false; } });
+  const [splitBoard, setSplitBoardState] = useState<'side' | 'maybe'>(() => { try { return localStorage.getItem(SPLIT_BOARD_KEY) === 'side' ? 'side' : 'maybe'; } catch { return 'maybe'; } });
+  const setSplitOn = (on: boolean) => { setSplitOnState(on); saveSetting(SPLIT_KEY, on ? '1' : '0'); if (on) setBoard('main'); };
+  const setSplitBoard = (b: 'side' | 'maybe') => { setSplitBoardState(b); saveSetting(SPLIT_BOARD_KEY, b); };
+  const splitAvailable = width >= SPLIT_MIN;
+  const split = splitOn && splitAvailable;
+  // While split, Main is always the list on the left: a Sideboard or Maybeboard choice goes to the right column.
+  useEffect(() => {
+    if (split && board !== 'main') { setSplitBoard(board); setBoard('main'); }
+  }, [split, board]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Columns (List view): on by default from Settings; the toolbar button switches it for this visit.
+  const [columnsOn, setColumnsOn] = useState(settings.deckColumns !== false);
+  useEffect(() => { setColumnsOn(settings.deckColumns !== false); }, [settings.deckColumns]);
+  const listWidth = split ? (width - 14) * (2 / 3) : width;
+  const possibleCols = Math.max(1, Math.min(3, Math.floor(listWidth / COLUMN_MIN)));
+  const [mainDrop, setMainDrop] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [dragTab, setDragTab] = useState<Board | null>(null);
   const [open, setOpen] = useState<DeckEntry | null>(null);
@@ -102,6 +140,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
   const [groupBy, setGroupByState] = useState<GroupBy>(readGroupBy);
   const [view, setViewState] = useState<DeckView>(() => readSetting(VIEW_KEY, ['list', 'grid', 'table'] as const, 'list'));
   const setView = (v: DeckView) => { setViewState(v); saveSetting(VIEW_KEY, v); };
+  const cols = view === 'list' && columnsOn ? possibleCols : 1;
   const [sortBy, setSortByState] = useState<SortBy>(() => readSetting(SORT_KEY, SORT_OPTIONS.map((o) => o.value), 'mv'));
   const [colWidths, setColWidths] = useState<Record<string, number>>(readColWidths);
   const setSortBy = (v: SortBy) => { setSortByState(v); saveSetting(SORT_KEY, v); };
@@ -423,6 +462,7 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
 
   return (
     <section
+      ref={panelRef}
       className={`panel deck-list-panel ${dragOver ? 'drop-target' : ''}`}
       onDragOver={(e) => onDragOver(e)} onDragLeave={onDragLeave} onDrop={(e) => onDrop(e)}
     >
@@ -469,14 +509,21 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
       <div className="board-tabs" role="tablist">
         {(['main', 'side', 'maybe'] as Board[]).map((b) => (
           <button
-            key={b} role="tab" aria-selected={board === b} onClick={() => setBoard(b)}
-            className={`tab ${board === b ? 'active' : ''} ${dragTab === b ? 'drop-hover' : ''} ${canMoveTo(b) ? 'move-drop-ok' : ''}`}
+            key={b} role="tab" aria-selected={board === b || (split && b === splitBoard)}
+            onClick={() => { if (split && b !== 'main') setSplitBoard(b); else setBoard(b); }}
+            title={split && b !== 'main' ? `Show the ${BOARD_LABEL[b].toLowerCase()} beside Main` : undefined}
+            className={`tab ${board === b || (split && b === splitBoard) ? 'active' : ''} ${dragTab === b ? 'drop-hover' : ''} ${canMoveTo(b) ? 'move-drop-ok' : ''}`}
             onDragOver={(e) => onTabDragOver(e, b)} onDrop={(e) => onTabDrop(e, b)}
             onDragLeave={(e) => { if (dragging && dragTab === b && !e.currentTarget.contains(e.relatedTarget as Node | null)) setDragTab(null); }}
           >
             {BOARD_LABEL[b]} <span className="tab-count">{boardCount(deck, b)}</span>
           </button>
         ))}
+        {splitAvailable && (
+          <button type="button" className={`icon-btn sm deck-layout-btn ${split ? 'on' : ''}`} aria-pressed={split} onClick={() => setSplitOn(!split)}
+            title={split ? 'Show one board at a time' : `Show the ${BOARD_LABEL[splitBoard].toLowerCase()} beside the main deck`}
+            aria-label={split ? 'Show one board at a time' : 'Show a second board beside the main deck'}>⫽</button>
+        )}
         <span className="board-price">{formatUSD(boardPrice(deck, board, skips))}</span>
       </div>
 
@@ -516,11 +563,21 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
               className={`seg ${view === v.value ? 'on' : ''}`} onClick={() => setView(v.value)}><span aria-hidden>{v.icon}</span> {v.label}</button>
           ))}
         </div>
+        {view === 'list' && possibleCols > 1 && (
+          <button type="button" className={`icon-btn sm deck-layout-btn ${columnsOn ? 'on' : ''}`} aria-pressed={columnsOn} onClick={() => setColumnsOn(!columnsOn)}
+            title={columnsOn ? 'Show one long list' : `Lay the groups out in ${possibleCols} columns`}
+            aria-label={columnsOn ? 'Show one long list' : 'Show the groups in columns'}>▥</button>
+        )}
         <button className={`chip ${favOnly ? 'chip-gold' : ''}`} onClick={() => setFavOnly((f) => !f)} aria-pressed={favOnly} title="Show favorites only">★</button>
         {board === 'main' && (
           <button className={`btn btn-sm ${showBasics ? 'btn-primary' : ''}`} onClick={() => setShowBasics((s) => !s)}>
             + Basic lands
           </button>
+        )}
+        {focus && (
+          <button type="button" className={`icon-btn sm deck-layout-btn deck-focus-btn ${focus.on ? 'on' : ''}`} aria-pressed={focus.on} onClick={focus.toggle}
+            title={focus.on ? 'Put Card Search and Metrics back' : 'Focus the deck: hide Card Search and Metrics for the most room'}
+            aria-label={focus.on ? 'Leave deck focus' : 'Focus the deck'}>{focus.on ? '⤡' : '⤢'}</button>
         )}
       </div>
       </div>
@@ -572,7 +629,27 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
         </div>
       )}
 
-      <div className="deck-groups" onMouseLeave={hideArt}>
+      <div className={`deck-board-area ${split ? 'split' : ''}`}>
+      <div className={`deck-groups ${cols > 1 ? `cols cols-${cols}` : ''} ${mainDrop ? 'drop-on' : ''}`} onMouseLeave={hideArt}
+        onDragOver={(ev) => {
+          // Split: a row dragged from the other board can be dropped anywhere on Main to move it here.
+          if (!split || dragUid || !isEntryDrag(ev.dataTransfer)) return;
+          ev.preventDefault();
+          ev.dataTransfer.dropEffect = 'move';
+          if (!mainDrop) setMainDrop(true);
+        }}
+        onDragLeave={(ev) => { if (mainDrop && !ev.currentTarget.contains(ev.relatedTarget as Node | null)) setMainDrop(false); }}
+        onDrop={(ev) => {
+          setMainDrop(false);
+          if (!split || !isEntryDrag(ev.dataTransfer)) return;
+          const uid = readEntryDrag(ev.dataTransfer);
+          const moving = uid ? deck.entries.find((x) => x.uid === uid) : undefined;
+          if (!moving || moving.board === 'main') return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          moveEntry(deck.id, moving.uid, 'main');
+          toast(`Moved ${moving.card.name} to Main`);
+        }}>
         {groups.length === 0 && (
           <div className="empty">
             {hasFilter ? 'No cards match the current filter.' : board === 'main' ? 'Your deck is empty. Search for cards to add them.' : `Nothing in the ${BOARD_LABEL[board].toLowerCase()} yet.`}
@@ -694,6 +771,8 @@ export function DeckList({ deck, validation, filter, setFilter, board, setBoard,
             </div>
           );
         })}
+      </div>
+      {split && <SplitBoard deck={deck} board={splitBoard} sortBy={sortBy} priceSkips={skips} />}
       </div>
 
       {pickingTags && (

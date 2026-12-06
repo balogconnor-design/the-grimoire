@@ -665,6 +665,24 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 .deck-table th:hover .col-resizer::after, .col-resizer:active::after { background: var(--accent); width: 2px; }
 .deck-table th:last-child .col-resizer { right: 0; }
 .col-deck .deck-groups { overflow-x: auto; }
+/* Wide deck lists: List view groups flow into columns (each group stays whole); a second board can sit beside Main. */
+.deck-groups.cols { column-gap: 22px; column-rule: 1px solid var(--border); }
+.deck-groups.cols-2 { column-count: 2; }
+.deck-groups.cols-3 { column-count: 3; }
+.deck-groups.cols > .deck-group { break-inside: avoid; }
+.deck-groups.cols { overflow-x: visible; }
+.deck-board-area.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.deck-groups.drop-on, .split-board.drop-on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-sm); }
+.split-board { border-left: 1px solid var(--border); padding-left: 14px; min-height: 160px; }
+.split-board-head { display: flex; align-items: center; gap: 10px; padding: 4px 0 6px; border-bottom: 1px solid var(--border); margin-bottom: 4px; font-weight: 650; }
+.split-board-head .split-board-title { flex: 1; }
+.split-board .empty { padding: 18px 4px; }
+.icon-btn.sm.deck-layout-btn { display: inline-grid; place-items: center; line-height: 1; width: 30px; height: 28px; color: var(--text-2); border: 1px solid var(--border); }
+.icon-btn.sm.deck-layout-btn:hover { color: var(--text); border-color: var(--accent); }
+.icon-btn.sm.deck-layout-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.board-tabs .deck-layout-btn { margin-left: 6px; }
+/* Phones use the Search / Deck / Metrics tabs, so there's nothing to focus away. */
+@media (max-width: 900px) { .deck-focus-btn { display: none !important; } }
 .deck-table-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
 .deck-table-name .truncate, .deck-table-type .truncate { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .deck-table-type { color: var(--text-2); font-size: var(--fs-small); }

@@ -117,16 +117,21 @@ function Decks() {
   const settings = useSettings();
   const groups = [...new Set(FORMATS.map((f) => f.group))];
   return (
-    <label className="settings-row">
-      <span><b>Default format</b><span className="muted small settings-help">Picked first when you create or import a deck.</span></span>
-      <select className="input input-sm" value={settings.defaultFormat ?? 'commander'} onChange={(e) => setSettings({ defaultFormat: e.target.value })} aria-label="Default format">
-        {groups.map((g) => (
-          <optgroup key={g} label={g}>
-            {FORMATS.filter((f) => f.group === g).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+    <>
+      <label className="settings-row">
+        <span><b>Default format</b><span className="muted small settings-help">Picked first when you create or import a deck.</span></span>
+        <select className="input input-sm" value={settings.defaultFormat ?? 'commander'} onChange={(e) => setSettings({ defaultFormat: e.target.value })} aria-label="Default format">
+          {groups.map((g) => (
+            <optgroup key={g} label={g}>
+              {FORMATS.filter((f) => f.group === g).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <Toggle checked={settings.deckColumns !== false} onChange={(on) => setSettings({ deckColumns: on })}
+        label="Columns in wide deck lists"
+        help="In List view, a wide deck list lays its groups out in 2 or 3 columns. The ▥ button on the deck page switches it for that visit." />
+    </>
   );
 }
 

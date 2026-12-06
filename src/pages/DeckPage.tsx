@@ -73,6 +73,21 @@ export function DeckPage({ id }: { id: string }) {
     setMetricsModeState(m);
     try { localStorage.setItem('grimoire.metricsMode', m); } catch { /* session only */ }
   };
+  // Deck focus: Card Search and Metrics both hidden to their rails. Leaving it puts back what was open before.
+  const focusOn = searchMode === 'hidden' && metricsMode === 'hidden';
+  const beforeFocus = useRef<{ search: SearchMode; metrics: MetricsMode } | null>(null);
+  const toggleFocus = () => {
+    if (focusOn) {
+      const was = beforeFocus.current;
+      beforeFocus.current = null;
+      setSearchMode(was && was.search !== 'hidden' ? was.search : 'expanded');
+      setMetricsMode(was && was.metrics !== 'hidden' ? was.metrics : 'expanded');
+    } else {
+      beforeFocus.current = { search: searchMode, metrics: metricsMode };
+      setSearchMode('hidden');
+      setMetricsMode('hidden');
+    }
+  };
   // Click on the empty commander banner: show Card Search (expanded, or the Search tab on phones) and run "Find a commander".
   const [findCommander, setFindCommander] = useState(false);
   const requestFindCommander = () => {
@@ -206,7 +221,8 @@ export function DeckPage({ id }: { id: string }) {
             findCommanderRequest={findCommander} onFindCommanderDone={() => setFindCommander(false)} />}
           {!viewDocked && <ViewPanel deck={deck} board={board} />}
         </div>
-        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander} /></div>
+        <div className="col col-deck"><DeckList deck={deck} validation={validation} filter={filter} setFilter={setFilter} board={board} setBoard={setBoard} onFindCommander={requestFindCommander}
+          focus={{ on: focusOn, toggle: toggleFocus }} /></div>
         <div className="col col-details">
           {metricsMode === 'hidden' ? (
             <button type="button" className="search-rail metrics-rail" onClick={() => setMetricsMode('collapsed')} title="Show Metrics" aria-label="Show Metrics">
