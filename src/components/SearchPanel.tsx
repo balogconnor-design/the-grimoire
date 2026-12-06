@@ -325,7 +325,7 @@ export function SearchPanel({ deck, board = 'main', mode = 'expanded', onMode, f
                 </span>
               ) : (
                 <>
-                  {total != null ? <span>{total.toLocaleString()} cards</span> : results.length > 0 && <span>{results.length} matching so far</span>}
+                  {total != null ? <span>{total.toLocaleString()} card{total === 1 ? '' : 's'}</span> : results.length > 0 && <span>{results.length} matching so far</span>}
                   {local && <span className="muted"> · filtered by <code>{local}</code></span>}
                   {warnings.map((w) => <div key={w} className="warn-text">{w}</div>)}
                 </>

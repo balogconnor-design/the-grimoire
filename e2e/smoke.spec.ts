@@ -921,7 +921,7 @@ test('#tag search and the tag browser find tagged cards', async ({ page, isMobil
   await box.fill('#ramp');
   await box.press('Enter');
   await asked;
-  await expect(page.locator('.results-meta')).toContainText('1 cards');
+  await expect(page.locator('.results-meta')).toContainText('1 card');
   await expect(page.locator('.result-card')).toHaveCount(1);
   await expect(page.locator('.result-card')).toContainText('Sol Ring');
   expect(errors).toEqual([]);
@@ -1017,8 +1017,9 @@ test('collection: add a whole deck with the checklist, edit quantity inline, cho
   await search.locator('.search-input').press('Enter');
   await search.locator('.result-card').first().getByRole('button', { name: /Add Sol Ring to main/i }).click();
 
-  // The deck header's + Collection: a checklist of the deck's cards, all ticked to start.
-  await page.getByRole('button', { name: '+ Collection' }).click();
+  // The deck header's ⋯ → Add to collection: a checklist of the deck's cards, all ticked to start.
+  await page.getByRole('button', { name: 'More deck actions' }).click();
+  await page.getByRole('menuitem', { name: 'Add to collection' }).click();
   const modal = page.locator('.modal', { hasText: 'Add “Phase E” to collection' });
   const tick = modal.getByLabel('Add Sol Ring');
   await expect(tick).toBeChecked();
@@ -1644,7 +1645,8 @@ test('deck history: changelog, snapshots, compare and restore', async ({ page, i
   await result.getByRole('button', { name: 'Add Sol Ring to sideboard' }).click();
 
   // Compare the deck now (A) with the snapshot (B).
-  await page.getByRole('button', { name: 'Compare' }).click();
+  await page.getByRole('button', { name: 'More deck actions' }).click();
+  await page.getByRole('menuitem', { name: 'Compare' }).click();
   await expect(page.getByLabel('Deck B')).toHaveValue(/^snap:/);
   await modal.getByRole('radio', { name: 'Sideboard' }).click();
   await expect(modal.locator('.compare-a')).toContainText('Sol Ring');

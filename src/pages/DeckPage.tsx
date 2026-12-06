@@ -34,7 +34,8 @@ import { ImportResultView } from '../components/ImportResult';
 import { CompareModal, DeckHistoryModal } from '../components/DeckHistory';
 import { DeckToCollectionModal } from '../components/AddCardsModal';
 import { DeckNotesModal } from '../components/DeckNotes';
-import { BackIcon, TrashIcon } from '../components/icons';
+import { BackIcon, TrashIcon, CompareIcon, UploadIcon, CollectionIcon } from '../components/icons';
+import { MenuButton } from '../components/MenuButton';
 
 const DAY = 24 * 60 * 60 * 1000;
 type MobileTab = 'search' | 'deck' | 'details';
@@ -195,18 +196,20 @@ export function DeckPage({ id }: { id: string }) {
         <div className="header-actions">
           <button className={`btn btn-sm notes-btn ${deck.notes ? 'has-notes' : ''}`} onClick={() => setNotes(true)} title={deck.notes ? 'Your notes for this deck' : 'Write notes for this deck'}>Notes</button>
           <button className="btn btn-sm" onClick={() => setHistory(true)} title="Changelog and snapshots">History</button>
-          <button className="btn btn-sm" onClick={() => setCompare({})} title="Compare with a snapshot or another deck">Compare</button>
-          <button className="btn btn-sm" onClick={() => setIe('import')}>Import</button>
           <button className="btn btn-sm" onClick={() => setIe('export')}>Export</button>
-          <button className="btn btn-sm" onClick={() => setToCollection(true)} title="Add this deck's cards to your collection">+ Collection</button>
           {confirmDelete ? (
-            <>
+            <span className="header-confirm" role="group" aria-label="Confirm delete">
               <span className="small">Delete this deck?</span>
               <button className="btn btn-sm btn-danger" onClick={async () => { await deleteDeck(deck.id); navigate('/'); }}>Delete</button>
               <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
-            </>
+            </span>
           ) : (
-            <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirmDelete(true)}><TrashIcon /> Delete deck</button>
+            <MenuButton label="More deck actions" items={[
+              { label: 'Compare', icon: <CompareIcon />, title: 'Compare with a snapshot or another deck', onSelect: () => setCompare({}) },
+              { label: 'Import', icon: <UploadIcon />, title: 'Add cards from a pasted list or file', onSelect: () => setIe('import') },
+              { label: 'Add to collection', icon: <CollectionIcon />, title: "Add this deck's cards to your collection", onSelect: () => setToCollection(true) },
+              { label: 'Delete deck…', icon: <TrashIcon />, danger: true, separated: true, onSelect: () => setConfirmDelete(true) },
+            ]} />
           )}
         </div>
       </header>
