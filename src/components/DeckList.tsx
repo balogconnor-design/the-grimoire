@@ -43,7 +43,7 @@ interface Props {
 
 /** Wide deck lists: List view groups flow into columns at least this wide (up to MAX_COLUMNS). */
 const COLUMN_MIN = 430;
-const MAX_COLUMNS = 5;
+const MAX_COLUMNS = 4;
 /** The second board shows beside Main once the deck list is at least this wide. */
 const SPLIT_MIN = 1000;
 const SPLIT_KEY = 'grimoire.deckSplit';
