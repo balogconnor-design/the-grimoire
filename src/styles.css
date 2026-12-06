@@ -1894,6 +1894,8 @@ button.sb-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
    screen falls on (the Fold's width depends on its Screen zoom setting). */
 .fold-tabs { display: none; }
 html[data-layout^="fold"] .nav-link { white-space: nowrap; }
+/* Upright, Android's font size setting can make "Search & Decks" push Life off the top bar: "Decks", as on phones. */
+html[data-layout="fold-portrait"] .nav-long { display: none; }
 
 /* The deck header fits on one row (Notes, History, Export and the deck status are in the ⋯ menu, deck tags behind a button). */
 html[data-layout^="fold"] .deck-header { gap: 8px; padding: 6px 12px; flex-wrap: nowrap; }
@@ -1921,7 +1923,8 @@ html[data-layout="fold-portrait"] .entry-grid { grid-template-columns: repeat(au
    fill the screen under the top bar and scroll on their own. */
 html[data-layout="fold-landscape"] .mobile-tabs { display: none; }
 html[data-layout="fold-landscape"] .deck-workspace {
-  --col-h: calc(100dvh - var(--topbar-h) - 20px);
+  /* The Android app runs edge to edge: the taskbar / navigation bar covers the bottom of the screen. */
+  --col-h: calc(100dvh - var(--topbar-h) - 20px - env(safe-area-inset-bottom, 0px));
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); grid-template-areas: 'search deck';
   gap: 10px; padding: 10px;
 }

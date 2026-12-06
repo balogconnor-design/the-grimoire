@@ -1818,11 +1818,17 @@ test('win-rate tracker: play a deck in the life tracker, pass turns, record the 
 
 // Galaxy Z Fold inner screen (src/lib/screen.ts): near-square screens get their own deck page layout.
 test.describe('Fold inner screen, upright', () => {
-  test.use({ viewport: { width: 704, height: 880 } });
+  test.use({ viewport: { width: 704, height: 932 } }); // measured on a Z Fold 8 (Settings → Screen)
   test('deck page: one-row header, actions and status in the menu, tags behind a button, Settings shows the screen', async ({ page }) => {
     const errors = watchErrors(page);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'fold-portrait');
+    // Every top bar link fits, with room to spare for a bigger Android font size.
+    await page.evaluate(() => { document.documentElement.style.fontSize = '110%'; });
+    const nav = (await page.locator('.main-nav').boundingBox())!;
+    const life = (await page.locator('.main-nav').getByRole('button', { name: 'Life' }).boundingBox())!;
+    expect(life.x + life.width).toBeLessThanOrEqual(nav.x + nav.width + 1);
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     await createDeck(page, 'Fold Upright');
     // The header is one row; Notes, History, Export and the status are in the ⋯ menu.
     const header = page.locator('.deck-header');
@@ -1843,7 +1849,7 @@ test.describe('Fold inner screen, upright', () => {
     await expect(page.locator('.mobile-tabs')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     await page.goto('/#/settings');
-    await expect(page.getByLabel('Screen information')).toContainText('704 × 880 px');
+    await expect(page.getByLabel('Screen information')).toContainText('704 × 932 px');
     await expect(page.getByLabel('Screen information')).toContainText('Fold, upright');
     expect(errors).toEqual([]);
   });
