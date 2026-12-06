@@ -246,7 +246,6 @@ a > svg.lucide:last-child, .link-btn > svg.lucide:last-child { width: 0.95em; he
 .brand-name { font-family: var(--font-display); font-size: var(--fs-sub); font-weight: 700; letter-spacing: 0.03em; }
 :root[data-theme='dark'] .brand-logo { filter: drop-shadow(0 0 1px rgba(227, 181, 79, 0.55)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
 @media (max-width: 520px) { .brand-name { display: none; } }
-.topbar-tag { flex: 1; }
 .page-center { padding: 60px; text-align: center; }
 .loading, .empty { padding: 28px 12px; text-align: center; color: var(--muted); }
 
@@ -468,7 +467,6 @@ a > svg.lucide:last-child, .link-btn > svg.lucide:last-child { width: 0.95em; he
   .deck-workspace.show-search .col-deck, .deck-workspace.show-search .col-details,
   .deck-workspace.show-deck .col-search, .deck-workspace.show-deck .col-details,
   .deck-workspace.show-details .col-search, .deck-workspace.show-details .col-deck { display: none; }
-  .topbar-tag { visibility: hidden; }
 }
 
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
@@ -942,10 +940,10 @@ a > svg.lucide:last-child, .link-btn > svg.lucide:last-child { width: 0.95em; he
 
 /* ---------- Top nav ---------- */
 .main-nav { display: flex; gap: 2px; margin-left: 8px; }
-.nav-link { background: none; border: 0; padding: 6px 12px; border-radius: var(--radius-sm); color: var(--text-2); font-weight: 600; }
+.nav-link { background: none; border: 0; padding: 6px 12px; border-radius: var(--radius-sm); color: var(--text-2); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.03em; }
 .nav-link:hover { background: var(--panel-2); color: var(--text); }
 .nav-link.on { background: var(--accent-soft); color: var(--text); }
-@media (max-width: 640px) { .nav-link { padding: 6px 8px; font-size: var(--fs-small); } .topbar-tag { display: none; } }
+@media (max-width: 640px) { .nav-link { padding: 6px 8px; font-size: var(--fs-small); } }
 
 /* ---------- Tags (3 scopes: color + icon + label, never color alone) ---------- */
 .tag {
@@ -1720,6 +1718,8 @@ button.alert-row:hover { background: var(--panel-2); }
   .nav-long { display: none; }
   .topbar .icon-btn { min-width: 32px; padding-left: 4px; padding-right: 4px; }
 }
+/* Cinzel capitals run wide: the smallest phones get a tighter nav so all three links fit. */
+@media (max-width: 400px) { .nav-link { padding: 6px 5px; letter-spacing: 0; font-size: var(--fs-tiny); } }
 .restore-modes { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .restore-modes .radio { align-items: flex-start; gap: 8px; }
 .restore-modes .radio input { margin-top: 4px; }

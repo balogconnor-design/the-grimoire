@@ -36,7 +36,6 @@ export function App() {
           <button className={`nav-link ${section === 'collection' ? 'on' : ''}`} onClick={() => navigate('/collection')}>Collection</button>
           <button className={`nav-link ${section === 'life' ? 'on' : ''}`} onClick={() => navigate('/life')}>Life</button>
         </nav>
-        <span className="muted small topbar-tag">card data from Scryfall</span>
         <InboxBell />
         <button className={`icon-btn help-btn ${section === 'help' ? 'on' : ''}`} onClick={() => navigate('/help')} title="Help & about" aria-label="Help and about"><HelpIcon /></button>
         <button className={`icon-btn theme-btn ${section === 'settings' ? 'on' : ''}`} onClick={() => navigate('/settings')} title="Settings" aria-label="Settings"><SettingsIcon /></button>
