@@ -101,7 +101,9 @@ export function DeckDetails({ deck, validation, filter, setFilter, mode = 'expan
         <button type="button" className="metrics-summary" onClick={() => onMode?.('expanded')} title="Expand Metrics">
           <span><span className="muted">Avg MV</span> <b>{averageMV(main).toFixed(2)}</b></span>
           <span><span className="muted">Price</span> <b>{formatUSD(boardPrice(deck, 'main', skips))}</b></span>
-          <span><span className="muted">Requirements</span> <b>{validation.requirements.filter((r) => r.ok).length}/{validation.requirements.length}</b></span>
+          {fmt.hasCommander
+            ? <SummaryBracket deck={deck} />
+            : <span><span className="muted">Requirements</span> <b>{validation.requirements.filter((r) => r.ok).length}/{validation.requirements.length}</b></span>}
         </button>
       )}
 
@@ -701,6 +703,20 @@ const bracketTagQuery = (otag: string, cards: string[]) => {
   if (isScryfallTagLabel(label) || !cards.length) return `stag:${otag}`;
   return cards.length === 1 ? `!"${cards[0]}"` : `(${cards.map((n) => `!"${n}"`).join(' or ')})`;
 };
+
+/** Bracket estimate for the collapsed Metrics line, worked out the same way as the Bracket section. */
+function SummaryBracket({ deck }: { deck: Deck }) {
+  const stags = useAllScryfallTags();
+  const { saved } = useCombos(deck.id);
+  const est = useMemo(() => estimateBracket(deck, stags, currentCombos(deck, saved)), [deck, stags, saved]);
+  const target = deck.targetBracket;
+  const over = target != null && est.floor > target;
+  return (
+    <span title={`${bracketRangeName(est.floor)}${over ? `, over target (${target})` : ''}`}>
+      <span className="muted">Bracket</span> <b style={over ? { color: 'var(--bad)' } : undefined}>{bracketRange(est.floor)}</b>
+    </span>
+  );
+}
 
 /** Lowest Commander bracket the cards allow, the cards behind it, and an optional target bracket. */
 function BracketSection({ deck, filter, setFilter, onView }: ChartProps & ViewProps) {
