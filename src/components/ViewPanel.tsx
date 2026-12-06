@@ -106,7 +106,16 @@ function useCardDragging(): boolean {
  * at a time (Card) or all together (Grid, List, Details) in the chosen order. Collapses and hides like
  * Card Search; dragging a card out of it onto the deck list adds a copy.
  */
-export function ViewPanel({ deck, board = 'main' }: { deck: Deck; board?: Board }) {
+export function ViewPanel({ deck, board = 'main', side = 'left', onSwitchSide }: {
+  deck: Deck; board?: Board;
+  /** The column it sits in; onSwitchSide (wide screens only) moves it to the other one. */
+  side?: 'left' | 'right'; onSwitchSide?: () => void;
+}) {
+  const sideBtn = onSwitchSide && (
+    <button type="button" className="icon-btn sm view-tool-btn view-side-btn" onClick={onSwitchSide}
+      title={side === 'left' ? 'Move the view panel to the right column, under Metrics' : 'Move the view panel to the left column, under Card Search'}
+      aria-label={side === 'left' ? 'Move the view panel to the right column' : 'Move the view panel to the left column'}>{side === 'left' ? '⇥' : '⇤'}</button>
+  );
   const { items, pinned, focus, mode } = useViewPanel();
   const drop = useDropToPin(deck);
   const dragging = useCardDragging();
@@ -217,6 +226,7 @@ export function ViewPanel({ deck, board = 'main' }: { deck: Deck; board?: Board 
         <h2>View{pinned && <span className="tab-count" title={`${items.length} pinned`}>{items.length}</span>}</h2>
         {!collapsed && <span className="muted small view-hint">{pinned ? 'Right-click or drag to add · right-click here to remove' :'Right-click a card to show it · pin to keep several'}</span>}
         <span className="panel-head-tools">
+          {sideBtn}
           <button
             type="button" className={`icon-btn sm view-tool-btn view-pin-btn ${pinned ? 'on' : ''}`} aria-pressed={pinned}
             onClick={() => setPinned(!pinned)}

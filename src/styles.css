@@ -339,18 +339,28 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
   .deck-workspace.metrics-hidden.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(360px, 1fr) 44px; }
   .deck-workspace.metrics-hidden.search-hidden.has-view { grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.1fr) 44px; }
 }
-/* View panel docked under collapsed Metrics (wide screens): Metrics keeps its header, the view panel fills the rest. */
+/* View panel in the right column (its ⇥ button; wide screens): it shares the column with Metrics the way it
+   shares the left one with Card Search. Collapsed Metrics leaves it most of the height; hidden Metrics, all of it. */
 @media (min-width: 1401px) {
-  .view-docked .col-details { display: flex; flex-direction: column; gap: 14px; height: var(--col-h); min-height: 0; }
-  .view-docked .col-details > .panel { height: auto; flex: none; }
-  .view-docked .col-details > .view-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
-  .view-docked .col-details > .view-panel.collapsed { flex: none; }
-  .view-docked .col-details > .view-rail { flex-direction: row; padding: 6px 10px; }
-  .view-docked .col-details > .view-rail .view-rail-label { writing-mode: horizontal-tb; transform: none; }
-  .view-docked .col-details > .view-drop-zone { writing-mode: horizontal-tb; transform: none; min-height: 72px; padding: 10px; }
-  /* A little more width for the Metrics column while it holds the view panel. */
-  .deck-workspace.view-docked:not(.search-hidden) { grid-template-columns: minmax(360px, 1.05fr) minmax(360px, 1fr) minmax(340px, 0.95fr); }
-  .deck-workspace.view-docked.search-hidden { grid-template-columns: 44px minmax(360px, 1.1fr) minmax(340px, 1fr); }
+  .view-right .col-details { display: flex; flex-direction: column; gap: 14px; height: var(--col-h); min-height: 0; }
+  .view-right .col-details > .panel { height: auto; min-height: 0; overflow-y: auto; flex: 1 1 0; }
+  .has-view-right .col-details > .details-panel { flex: 1 1 52%; }
+  .has-view-right .col-details > .view-panel { flex: 1 1 48%; }
+  .view-right .col-details > .details-panel.collapsed, .view-right .col-details > .view-panel.collapsed { flex: none; }
+  .has-view-right.view-collapsed .col-details > .details-panel:not(.collapsed) { flex: 1 1 0; }
+  .view-right .col-details > .view-rail { flex-direction: row; padding: 6px 10px; }
+  .view-right .col-details > .view-rail .view-rail-label { writing-mode: horizontal-tb; transform: none; }
+  .view-right .col-details > .view-drop-zone { writing-mode: horizontal-tb; transform: none; min-height: 72px; padding: 10px; }
+  /* Metrics hidden but the view panel showing: the column keeps its width and the Metrics rail lies flat on top. */
+  .has-view-right .col-details > .search-rail.metrics-rail { height: auto; flex: none; flex-direction: row; justify-content: center; padding: 6px 10px; }
+  .has-view-right .col-details > .metrics-rail .search-rail-label { writing-mode: horizontal-tb; transform: none; }
+  .deck-workspace.has-view-right:not(.search-hidden) { grid-template-columns: minmax(360px, 1.05fr) minmax(360px, 1fr) minmax(340px, 0.95fr); }
+  .deck-workspace.has-view-right.search-hidden:not(.has-view) { grid-template-columns: 44px minmax(360px, 1.1fr) minmax(340px, 1fr); }
+  /* Metrics hidden and the view panel hidden too: both rails stand up in the slim column. */
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .search-rail.metrics-rail { height: auto; flex: 1 1 auto; }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-rail { flex-direction: column; padding: 12px 0; }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-rail .view-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .view-right.metrics-hidden:not(.has-view-right) .col-details > .view-drop-zone { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 180px; padding: 10px 0; }
 }
 /* Narrower screens put Metrics under the deck list, so its rail lies flat there. */
 @media (max-width: 1400px) {
